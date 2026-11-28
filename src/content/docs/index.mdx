@@ -1,0 +1,67 @@
+---
+title: AILS Scheduler
+description: 面向 NVIDIA GPU 与昇腾 Ascend NPU 的异构算力调度、推理网关与 CLI / MCP 平台文档。
+template: splash
+hero:
+  layout: banner
+  announcement:
+    text: WebMCP 只读检索与 /llms.txt 已就绪
+    link: /ails-scheduler-docs/ai-docs/webmcp-and-llms/
+  title: AILS Scheduler
+  tagline: 面向 NVIDIA GPU 与昇腾 Ascend NPU 的异构算力调度、推理网关与 CLI / MCP 平台文档。
+  actions:
+    - text: 快速开始
+      link: /ails-scheduler-docs/getting-started/overview/
+      variant: primary
+      icon: right-arrow
+    - text: CLI & MCP 指南
+      link: /ails-scheduler-docs/developer/cli-guide/
+      variant: secondary
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## 文档导航分区
+
+<CardGrid>
+  <LinkCard
+    title="快速入门"
+    description="平台能力总览、5 分钟快速上手与租户资源边界定义。"
+    href="/ails-scheduler-docs/getting-started/overview/"
+  />
+  <LinkCard
+    title="架构与调度"
+    description="Volcano 借用抢占机制、HAMi / Ascend DRA 切片与多集群高可用。"
+    href="/ails-scheduler-docs/architecture/scheduling-and-quota/"
+  />
+  <LinkCard
+    title="控制台指南"
+    description="数据标注、数据集封存、微调训练、云端 IDE 与推理网关操作。"
+    href="/ails-scheduler-docs/console/workspace-and-labeling/"
+  />
+  <LinkCard
+    title="平台治理"
+    description="多租户 RBAC 矩阵、PAT 安全加密、Cilium 网络治理与计费审计。"
+    href="/ails-scheduler-docs/administration/tenants-and-rbac/"
+  />
+  <LinkCard
+    title="开发者与 CLI / MCP"
+    description="单二进制 ails CLI、OpenAPI 目录与低 Token MCP Code Mode。"
+    href="/ails-scheduler-docs/developer/cli-guide/"
+  />
+  <LinkCard
+    title="部署与运维"
+    description="k3s + Volcano + DRA 生产部署、环境变量参考、镜像矩阵与排障。"
+    href="/ails-scheduler-docs/operations/production-deployment/"
+  />
+</CardGrid>
+
+## CLI 与静态 AI 协议速查
+
+```sh
+# 登录控制面并校验默认上下文与算力池配额
+ails auth login --server https://ails.example.com
+ails pools quotas -o json
+```
+
+- **AI Agent 静态索引**：[/llms.txt](/ails-scheduler-docs/llms.txt) · [/mcp-catalog.json](/ails-scheduler-docs/mcp-catalog.json) · [/mcp-search-index.json](/ails-scheduler-docs/mcp-search-index.json)

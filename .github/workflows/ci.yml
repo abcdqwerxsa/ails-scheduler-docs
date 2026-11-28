@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run unit tests
+        run: pnpm test
+
+      - name: Run type and Astro check
+        run: pnpm run check
+
+      - name: Build static site
+        run: pnpm build
+
+      - name: Verify mcp-catalog.json and markdown_url files
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const catalogPath = path.join("dist", "mcp-catalog.json");
+            const raw = fs.readFileSync(catalogPath, "utf8");
+            const catalog = JSON.parse(raw);
+            if (!Array.isArray(catalog.docs) || catalog.docs.length === 0) {
+              throw new Error("mcp-catalog.json docs array is missing or empty");
+            }
+            for (const doc of catalog.docs) {
+              if (!doc.markdown_url || typeof doc.markdown_url !== "string") {
+                throw new Error(`Missing markdown_url for slug: ${doc.slug}`);
+              }
+              const rel = doc.markdown_url.replace(/^\/ails-scheduler-docs/, "");
+              const target = path.join("dist", rel.replace(/^\/+/, ""));
+              if (!fs.existsSync(target)) {
+                throw new Error(`Missing markdown file in dist/: ${target} (from ${doc.markdown_url})`);
+              }
+            }
+            console.log(`Verified ${catalog.docs.length} markdown_url entries in dist/mcp-catalog.json`);
+          '
+
+      - name: Security and sanitization scan
+        run: |
+          set -e
+          PATTERN='(\b(10\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[0-1])|192\.168)\.[0-9]{1,3}\.[0-9]{1,3}\b|-----BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]+)'
+          if grep -rnE "$PATTERN" src/ public/ dist/ astro.config.mjs package.json README.md DESIGN.md; then
+            echo "::error::Sensitive IP, private key, or credential pattern detected!"
+            exit 1
+          fi
+          echo "Sanitization scan passed: zero sensitive patterns found."
