@@ -47,6 +47,16 @@ export default defineConfig({
             { label: '团队与权限', link: '/team/members-and-roles/' },
             { label: '命令行与 AI 助手', link: '/tools/cli-guide/' },
           ],
+          docs: {
+            showMarkdownActions: {
+              agents: {
+                chatgpt: false,
+                v0: false,
+                claude: false,
+                scira: false,
+              },
+            },
+          },
         }),
         starlightLlmsTxt({
           projectName: 'AILS Scheduler',

@@ -494,3 +494,25 @@
     }
   }
 }
+
+/* 主题组件 MarkdownActions 使用 unlayered `all: unset`，需以三类 unlayered 选择器补偿独立 Copy page 的圆角、悬停与键盘焦点环 */
+.docs-nav .markdown-actions > .copy-page-action {
+  border-radius: var(--radius);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.docs-nav .markdown-actions > .copy-page-action:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.docs-nav .markdown-actions > .copy-page-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .docs-nav .markdown-actions > .copy-page-action:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
