@@ -1,4 +1,5 @@
 import {
+  DOC_SECTIONS,
   getRuntimeBasePath,
   normalizeBasePath,
   slugFromPathname,
@@ -21,6 +22,8 @@ import type {
   SearchDocsArgs,
   SearchDocsResult,
   WebMcpAnnotations,
+  WebMcpCallToolResult,
+  WebMcpInputSchema,
   WebMcpRuntimeDependencies,
   WebMcpToolDefinition,
 } from './types';
@@ -252,10 +255,96 @@ function createCatalogLoader(fetcher?: FetchLike, basePath?: string) {
   };
 }
 
+export function formatWebMcpToolResult(result: unknown): WebMcpCallToolResult {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(result) }],
+  };
+}
+
 export interface AilsWebMcpToolSuite {
-  tools: WebMcpToolDefinition<Record<string, unknown>, unknown>[];
+  tools: WebMcpToolDefinition<Record<string, unknown>, WebMcpCallToolResult>[];
   invoke: (name: string, args?: Record<string, unknown>) => Promise<unknown>;
   resetCaches: () => void;
+}
+
+function asArgsRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function extractExecutionSignal(context: unknown): AbortSignal | undefined {
+  if (!context || typeof context !== 'object') return undefined;
+  if (typeof AbortSignal !== 'undefined' && context instanceof AbortSignal) {
+    return context;
+  }
+  if ('signal' in context) {
+    const candidate = (context as { signal?: unknown }).signal;
+    if (candidate && typeof candidate === 'object' && 'aborted' in candidate) {
+      return candidate as AbortSignal;
+    }
+  }
+  return undefined;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  if (typeof signal.throwIfAborted === 'function') {
+    signal.throwIfAborted();
+  }
+  throw signal.reason ?? new Error('Tool execution was aborted');
+}
+
+async function awaitWithAbort<T>(promise: Promise<T>, execSignal?: AbortSignal): Promise<T> {
+  throwIfAborted(execSignal);
+  if (!execSignal) return promise;
+
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(execSignal.reason ?? new Error('Tool execution was aborted'));
+    };
+    execSignal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        execSignal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        execSignal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
+function combineAbortSignals(
+  execSignal?: AbortSignal,
+  timeoutMs = FETCH_TIMEOUT_MS,
+): { signal: AbortSignal; dispose: () => void } {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  if (!execSignal) {
+    return { signal: timeoutSignal, dispose: () => {} };
+  }
+  if (typeof AbortSignal.any === 'function') {
+    return { signal: AbortSignal.any([execSignal, timeoutSignal]), dispose: () => {} };
+  }
+
+  const controller = new AbortController();
+  const onExecAbort = () => controller.abort(execSignal.reason);
+  const onTimeoutAbort = () => controller.abort(timeoutSignal.reason);
+  if (execSignal.aborted) {
+    controller.abort(execSignal.reason);
+  } else {
+    execSignal.addEventListener('abort', onExecAbort, { once: true });
+    timeoutSignal.addEventListener('abort', onTimeoutAbort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      execSignal.removeEventListener('abort', onExecAbort);
+      timeoutSignal.removeEventListener('abort', onTimeoutAbort);
+    },
+  };
 }
 
 /** 创建 4 个只读零后端 WebMCP 文档工具实例。 */
@@ -268,8 +357,13 @@ export function createAilsWebMcpTools(
   const catalogLoader = createCatalogLoader(fetchImpl, effectiveBase);
   const searchLoader = createSearchIndexLoader(fetchImpl, effectiveBase);
   const markdownCache = new Map<string, string>();
+  const sectionEnum = DOC_SECTIONS.map((sec) => sec.id);
 
-  async function fetchSameOriginMarkdown(doc: McpCatalogDoc): Promise<string> {
+  async function fetchSameOriginMarkdown(
+    doc: McpCatalogDoc,
+    execSignal?: AbortSignal,
+  ): Promise<string> {
+    throwIfAborted(execSignal);
     const markdownUrl = resolveCatalogMarkdownUrl(doc);
     if (typeof markdownUrl !== 'string' || !markdownUrl) {
       throw new Error(`Refusing unsafe markdown URL from catalog: ${String(markdownUrl)}`);
@@ -283,31 +377,43 @@ export function createAilsWebMcpTools(
     const cached = markdownCache.get(markdownUrl);
     if (cached !== undefined) return cached;
 
+    const { signal, dispose } = combineAbortSignals(execSignal, FETCH_TIMEOUT_MS);
     try {
       const response = await fetchImpl(markdownUrl, {
         credentials: 'same-origin',
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        signal,
       });
       if (!response.ok) {
         throw new Error(`Failed to fetch ${markdownUrl}: HTTP ${response.status}`);
       }
       const text = await response.text();
-      markdownCache.set(markdownUrl, text);
+      if (!execSignal?.aborted) {
+        markdownCache.set(markdownUrl, text);
+      }
       return text;
     } catch (err) {
+      if (execSignal?.aborted) {
+        throw err;
+      }
       throw new Error(`Unable to load Markdown document at ${markdownUrl}`, {
         cause: err,
       });
+    } finally {
+      dispose();
     }
   }
 
-  async function listSections(rawArgs: ListSectionsArgs = {}): Promise<ListSectionsResult> {
-    const catalog = await catalogLoader.load();
+  async function listSections(
+    rawArgs: ListSectionsArgs = {},
+    execSignal?: AbortSignal,
+  ): Promise<ListSectionsResult> {
+    const safeArgs = asArgsRecord(rawArgs) as ListSectionsArgs;
+    const catalog = await awaitWithAbort(catalogLoader.load(), execSignal);
     const sectionFilter =
-      typeof rawArgs.section === 'string' && rawArgs.section.trim()
-        ? rawArgs.section.trim()
+      typeof safeArgs.section === 'string' && safeArgs.section.trim()
+        ? safeArgs.section.trim()
         : null;
-    const includeHeadings = rawArgs.include_headings === true;
+    const includeHeadings = safeArgs.include_headings === true;
 
     const sections = sectionFilter
       ? catalog.sections.filter((sec) => sec.id === sectionFilter)
@@ -338,26 +444,34 @@ export function createAilsWebMcpTools(
     };
   }
 
-  async function searchDocs(rawArgs: SearchDocsArgs): Promise<SearchDocsResult> {
-    const query = typeof rawArgs?.query === 'string' ? rawArgs.query : '';
+  async function searchDocs(
+    rawArgs: SearchDocsArgs,
+    execSignal?: AbortSignal,
+  ): Promise<SearchDocsResult> {
+    const safeArgs = asArgsRecord(rawArgs) as unknown as SearchDocsArgs;
+    const query = typeof safeArgs.query === 'string' ? safeArgs.query : '';
     if (!query.trim()) {
       return executeSearchOnIndex(
         { schema_version: '1.0.0', locale: 'zh-CN', total_docs: 0, total_chunks: 0, chunks: [] },
-        { query: '', section: rawArgs?.section, limit: rawArgs?.limit },
+        { query: '', section: safeArgs.section, limit: safeArgs.limit },
       );
     }
 
-    const index = await searchLoader.load();
+    const index = await awaitWithAbort(searchLoader.load(), execSignal);
     return executeSearchOnIndex(index, {
       query,
-      section: rawArgs?.section,
-      limit: rawArgs?.limit,
+      section: safeArgs.section,
+      limit: safeArgs.limit,
     });
   }
 
-  async function getDocMarkdown(rawArgs: GetDocMarkdownArgs): Promise<GetDocMarkdownResult> {
-    const catalog = await catalogLoader.load();
-    const rawSlug = typeof rawArgs?.slug === 'string' ? rawArgs.slug : '';
+  async function getDocMarkdown(
+    rawArgs: GetDocMarkdownArgs,
+    execSignal?: AbortSignal,
+  ): Promise<GetDocMarkdownResult> {
+    const safeArgs = asArgsRecord(rawArgs) as unknown as GetDocMarkdownArgs;
+    const catalog = await awaitWithAbort(catalogLoader.load(), execSignal);
+    const rawSlug = typeof safeArgs.slug === 'string' ? safeArgs.slug : '';
     const candidate = extractSafeSlugCandidate(rawSlug);
     const doc = candidate ? catalog.docs.find((entry) => entry.slug === candidate) : undefined;
 
@@ -369,18 +483,18 @@ export function createAilsWebMcpTools(
       };
     }
 
-    const rawMarkdown = await fetchSameOriginMarkdown(doc);
+    const rawMarkdown = await fetchSameOriginMarkdown(doc, execSignal);
     let selectedMarkdown = rawMarkdown;
     let matchedHeading: string | null = null;
 
-    if (typeof rawArgs?.heading === 'string' && rawArgs.heading.trim()) {
-      const sliced = sliceMarkdownByHeading(rawMarkdown, rawArgs.heading);
+    if (typeof safeArgs.heading === 'string' && safeArgs.heading.trim()) {
+      const sliced = sliceMarkdownByHeading(rawMarkdown, safeArgs.heading);
       if (!sliced) {
         return {
           error: 'HEADING_NOT_FOUND',
           slug: doc.slug,
-          heading: rawArgs.heading.trim(),
-          message: `Heading "${rawArgs.heading.trim()}" was not found in "${doc.slug}".`,
+          heading: safeArgs.heading.trim(),
+          message: `Heading "${safeArgs.heading.trim()}" was not found in "${doc.slug}".`,
           available_headings: doc.headings.map((h) => h.text),
         };
       }
@@ -388,7 +502,7 @@ export function createAilsWebMcpTools(
       matchedHeading = sliced.heading;
     }
 
-    const maxChars = clampDocMaxChars(rawArgs?.max_chars, DEFAULT_DOC_MAX_CHARS);
+    const maxChars = clampDocMaxChars(safeArgs.max_chars, DEFAULT_DOC_MAX_CHARS);
     const { markdown, truncated, totalChars, returnedChars } = truncateMarkdown(
       selectedMarkdown,
       maxChars,
@@ -409,8 +523,12 @@ export function createAilsWebMcpTools(
     };
   }
 
-  async function getCurrentPage(rawArgs: GetCurrentPageArgs = {}): Promise<GetCurrentPageResult> {
-    const catalog = await catalogLoader.load();
+  async function getCurrentPage(
+    rawArgs: GetCurrentPageArgs = {},
+    execSignal?: AbortSignal,
+  ): Promise<GetCurrentPageResult> {
+    const safeArgs = asArgsRecord(rawArgs) as GetCurrentPageArgs;
+    const catalog = await awaitWithAbort(catalogLoader.load(), execSignal);
     const rawMetaSlug = deps.getCurrentSlug
       ? deps.getCurrentSlug()
       : typeof globalThis.document !== 'undefined'
@@ -452,7 +570,7 @@ export function createAilsWebMcpTools(
       };
     }
 
-    const includeMarkdown = rawArgs.include_markdown !== false;
+    const includeMarkdown = safeArgs.include_markdown !== false;
     const basePayload = {
       slug: doc.slug,
       section: doc.section,
@@ -467,8 +585,8 @@ export function createAilsWebMcpTools(
       return basePayload;
     }
 
-    const rawMarkdown = await fetchSameOriginMarkdown(doc);
-    const maxChars = clampDocMaxChars(rawArgs.max_chars, DEFAULT_CURRENT_PAGE_MAX_CHARS);
+    const rawMarkdown = await fetchSameOriginMarkdown(doc, execSignal);
+    const maxChars = clampDocMaxChars(safeArgs.max_chars, DEFAULT_CURRENT_PAGE_MAX_CHARS);
     const { markdown, truncated, totalChars, returnedChars } = truncateMarkdown(
       rawMarkdown,
       maxChars,
@@ -483,48 +601,55 @@ export function createAilsWebMcpTools(
     };
   }
 
-  const tools: WebMcpToolDefinition<Record<string, unknown>, unknown>[] = [
+  interface InternalWebMcpToolEntry {
+    name: string;
+    description: string;
+    inputSchema: WebMcpInputSchema;
+    run: (args: Record<string, unknown>, execSignal?: AbortSignal) => Promise<unknown>;
+  }
+
+  const toolEntries: InternalWebMcpToolEntry[] = [
     {
       name: 'list_sections',
       description:
-        '列出 AILS Scheduler 文档站的知识分区与页面目录，可按 section 过滤并选择是否返回标题大纲。',
+        '列出 AILS Scheduler 用户文档站的知识分区与页面目录。当你需要总览文档结构、查找页面路径或读取标题大纲时调用。',
       inputSchema: {
         type: 'object',
         properties: {
           section: {
             type: 'string',
-            description:
-              '可选，过滤指定分区 ID（如 getting-started、console、team、tools）。',
+            enum: sectionEnum,
+            description: '目标知识分区的标识。',
           },
           include_headings: {
             type: 'boolean',
-            description: '可选，是否在返回的文档条目中包含 headings 大纲数组，默认 false。',
+            description: '是否在每篇文档摘要中附带章节标题大纲。',
             default: false,
           },
         },
         additionalProperties: false,
       },
-      annotations: READ_ONLY_ANNOTATIONS,
-      execute: (args) => listSections(args as ListSectionsArgs),
+      run: (args, execSignal) => listSections(args as ListSectionsArgs, execSignal),
     },
     {
       name: 'search_docs',
       description:
-        '在静态构建的文档检索索引中执行中英文加权检索，返回命中段落的精确摘要（<= 300 字符）与页面定位。',
+        '在 AILS Scheduler 用户文档站中检索中英文关键词，返回匹配段落摘要及定位链接。当用户询问具体功能、故障或命令行用法时调用。',
       inputSchema: {
         type: 'object',
         properties: {
           query: {
             type: 'string',
-            description: '检索关键词（支持中文短语、英文 CLI 命令与混合查询）。',
+            description: '检索关键词或短语，支持中文问句、英文命令名与混合检索。',
           },
           section: {
             type: 'string',
-            description: '可选，仅在指定分区内检索。',
+            enum: sectionEnum,
+            description: '将检索范围限定在特定知识分区内。',
           },
           limit: {
             type: 'integer',
-            description: '可选，返回最大结果数，范围 1~15，默认 5。',
+            description: '期望返回的最大结果条数。',
             minimum: 1,
             maximum: 15,
             default: 5,
@@ -533,27 +658,26 @@ export function createAilsWebMcpTools(
         required: ['query'],
         additionalProperties: false,
       },
-      annotations: READ_ONLY_ANNOTATIONS,
-      execute: (args) => searchDocs(args as unknown as SearchDocsArgs),
+      run: (args, execSignal) => searchDocs(args as unknown as SearchDocsArgs, execSignal),
     },
     {
       name: 'get_doc_markdown',
       description:
-        '按白名单 slug 获取纯净 UTF-8 Markdown 文档正文，支持按章节 heading 切片与 max_chars 安全截断。',
+        '获取指定文档页面的纯净 Markdown 正文内容，可用于阅读完整步骤或按小节标题截取。',
       inputSchema: {
         type: 'object',
         properties: {
           slug: {
             type: 'string',
-            description: '目标文档 slug（必须命中目录白名单，如 tools/cli-guide）。',
+            description: '文档页面路径标识，例如 tools/cli-guide；可先从目录或搜索结果获取。',
           },
           heading: {
             type: 'string',
-            description: '可选，仅提取匹配的标题章节及其子章节。',
+            description: '目标小节标题文本或锚点，用于仅返回该小节及其子章节内容。',
           },
           max_chars: {
             type: 'integer',
-            description: '可选，返回最大字符数，范围 500~32000，默认 16000。',
+            description: '返回正文内容的最大字符上限。',
             minimum: 500,
             maximum: 32000,
             default: 16000,
@@ -562,24 +686,23 @@ export function createAilsWebMcpTools(
         required: ['slug'],
         additionalProperties: false,
       },
-      annotations: READ_ONLY_ANNOTATIONS,
-      execute: (args) => getDocMarkdown(args as unknown as GetDocMarkdownArgs),
+      run: (args, execSignal) => getDocMarkdown(args as unknown as GetDocMarkdownArgs, execSignal),
     },
     {
       name: 'get_current_page',
       description:
-        '读取当前浏览文档页面的元信息与对应 Markdown 正文（基于 <meta name="ails-doc-slug">）。',
+        '读取用户当前正在浏览文档页面的元信息与对应 Markdown 正文。当用户针对本页内容提问或要求总结当前页面时调用。',
       inputSchema: {
         type: 'object',
         properties: {
           include_markdown: {
             type: 'boolean',
-            description: '可选，是否同时拉取当前页面 Markdown 正文，默认 true。',
+            description: '是否在返回结果中附带页面 Markdown 正文。',
             default: true,
           },
           max_chars: {
             type: 'integer',
-            description: '可选，正文最大字符数，范围 500~32000，默认 12000。',
+            description: '返回正文内容的最大字符上限。',
             minimum: 500,
             maximum: 32000,
             default: 12000,
@@ -587,25 +710,49 @@ export function createAilsWebMcpTools(
         },
         additionalProperties: false,
       },
-      annotations: READ_ONLY_ANNOTATIONS,
-      execute: (args) => getCurrentPage(args as GetCurrentPageArgs),
+      run: (args, execSignal) => getCurrentPage(args as GetCurrentPageArgs, execSignal),
     },
   ];
 
-  const toolMap = new Map(tools.map((tool) => [tool.name, tool]));
+  // 遵循 WebMCP 工具定义结构（annotations 置于 execute 之后），并将非中止运行时错误收敛为结构化载荷返回给 Agent
+  const tools: WebMcpToolDefinition<Record<string, unknown>, WebMcpCallToolResult>[] =
+    toolEntries.map((entry) => ({
+      name: entry.name,
+      description: entry.description,
+      inputSchema: entry.inputSchema,
+      execute: async (args, context) => {
+        const execSignal = extractExecutionSignal(context);
+        try {
+          throwIfAborted(execSignal);
+          const result = await entry.run(asArgsRecord(args), execSignal);
+          return formatWebMcpToolResult(result);
+        } catch (err) {
+          if (execSignal?.aborted) {
+            throw err;
+          }
+          return formatWebMcpToolResult({
+            error: 'EXECUTION_ERROR',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    }));
+
+  const rawToolMap = new Map(toolEntries.map((entry) => [entry.name, entry]));
 
   return {
     tools,
     async invoke(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
-      const tool = toolMap.get(name);
-      if (!tool) {
+      const entry = rawToolMap.get(name);
+      if (!entry) {
         return {
           error: 'UNKNOWN_TOOL',
           message: `Unknown WebMCP tool "${name}".`,
-          available_tools: tools.map((item) => item.name),
+          available_tools: toolEntries.map((item) => item.name),
         };
       }
-      return tool.execute(args);
+      return entry.run(asArgsRecord(args));
     },
     resetCaches(): void {
       catalogLoader.reset();

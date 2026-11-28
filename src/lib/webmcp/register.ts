@@ -19,17 +19,22 @@ export interface RegisterWebMcpOptions extends WebMcpRuntimeDependencies {
 
 const WEBMCP_BADGE_ID = 'ails-webmcp-badge';
 const WEBMCP_BADGE_HREF = '/tools/ai-docs/';
+const RETRY_PROBE_DELAYS_MS = [250, 800, 2000] as const;
 
 interface RegistrationState {
   controller: AbortController;
   api: BrowserModelContext | null;
+  apiSource: ModelContextApiSource;
   toolNames: string[];
   handle: AilsWebMcpHandle;
   targetWindow: Window;
   pagehideListener: (event: Event) => void;
   domReadyListener?: () => void;
+  loadListener?: () => void;
   pageLoadListener?: () => void;
   targetDocument?: Document;
+  retryTimerIds: ReturnType<typeof setTimeout>[];
+  tryProbe: () => void;
 }
 
 let activeRegistration: RegistrationState | null = null;
@@ -152,21 +157,101 @@ function registerSingleTool(
   tool: WebMcpToolDefinition<Record<string, unknown>, unknown>,
   signal: AbortSignal,
 ): void {
+  const swallowAsync = (result: void | Promise<void>, allowFallback: boolean) => {
+    if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') {
+      return;
+    }
+    void Promise.resolve(result).catch((err) => {
+      if (allowFallback && !signal.aborted && (err instanceof TypeError || err instanceof RangeError)) {
+        try {
+          const fallback = api.registerTool(tool);
+          swallowAsync(fallback, false);
+        } catch {
+          // 忽略旧版单参降级异常
+        }
+      }
+    });
+  };
+
   try {
-    api.registerTool(tool, { signal });
+    swallowAsync(api.registerTool(tool, { signal }), true);
   } catch (err) {
     // 若旧版实现拒绝第二个 options 参数，则降级为单参数 registerTool(tool)
     if (err instanceof TypeError || err instanceof RangeError) {
-      api.registerTool(tool);
+      swallowAsync(api.registerTool(tool), false);
       return;
     }
     throw err;
   }
 }
 
-/** 注销当前页面已注册的 WebMCP 工具并中止绑定信号。 */
+function registerToolsOnApi(
+  api: BrowserModelContext,
+  tools: readonly WebMcpToolDefinition<Record<string, unknown>, unknown>[],
+  signal: AbortSignal,
+): string[] {
+  const registeredNames: string[] = [];
+  for (const tool of tools) {
+    try {
+      registerSingleTool(api, tool, signal);
+      registeredNames.push(tool.name);
+    } catch {
+      // 严格保证任何宿主兼容性异常不中断页面渲染
+    }
+  }
+  return registeredNames;
+}
+
+function buildDebugHandle(
+  apiSource: ModelContextApiSource,
+  tools: readonly WebMcpDebugToolMeta[],
+  invokeFn: (name: string, args?: Record<string, unknown>) => Promise<unknown>,
+): AilsWebMcpHandle {
+  return Object.freeze({
+    apiSource,
+    tools,
+    invoke: invokeFn,
+  });
+}
+
+function defineDebugHandle(win: Window | undefined, handle: AilsWebMcpHandle): void {
+  if (!win) return;
+  try {
+    Object.defineProperty(win, '__ailsWebMCP', {
+      value: handle,
+      writable: false,
+      configurable: true,
+      enumerable: true,
+    });
+  } catch {
+    // 忽略不可配置全局对象上的赋值受限
+  }
+}
+
+function clearDelayedProbes(state: RegistrationState): void {
+  for (const timerId of state.retryTimerIds) {
+    globalThis.clearTimeout(timerId);
+  }
+  state.retryTimerIds = [];
+
+  if (state.loadListener) {
+    try {
+      state.targetWindow.removeEventListener('load', state.loadListener);
+    } catch {
+      // 忽略测试环境 mock window 无 removeEventListener 异常
+    }
+    state.loadListener = undefined;
+  }
+}
+
+/** 注销当前页面已注册的 WebMCP 工具、延迟探测监听器与定时器，并中止绑定信号。 */
 export function cleanupAilsWebMcp(): void {
   if (!activeRegistration) return;
+
+  const state = activeRegistration;
+  activeRegistration = null;
+
+  clearDelayedProbes(state);
 
   const {
     controller,
@@ -177,8 +262,7 @@ export function cleanupAilsWebMcp(): void {
     domReadyListener,
     pageLoadListener,
     targetDocument,
-  } = activeRegistration;
-  activeRegistration = null;
+  } = state;
 
   try {
     targetWindow.removeEventListener('pagehide', pagehideListener);
@@ -209,7 +293,8 @@ export function cleanupAilsWebMcp(): void {
 
 /**
  * 幂等注册 4 个只读 WebMCP 文档工具，并挂载只读调试句柄 `window.__ailsWebMCP` 与页脚微标。
- * 浏览器不支持 modelContext 时静默降级（零报错）。
+ * 支持兼容浏览器扩展（如 Muse）在 load 或其后延迟注入 `navigator.modelContext` / `document.modelContext`；
+ * 浏览器不支持时静默降级（零报错）。
  */
 export function registerAilsWebMcp(options: RegisterWebMcpOptions = {}): AilsWebMcpHandle {
   const win = options.windowObj ?? (typeof globalThis.window !== 'undefined' ? globalThis.window : undefined);
@@ -219,13 +304,16 @@ export function registerAilsWebMcp(options: RegisterWebMcpOptions = {}): AilsWeb
     options.navigatorObj ??
     (typeof globalThis.navigator !== 'undefined' ? globalThis.navigator : undefined);
 
-  // 页面级幂等防重：若当前页面句柄已有效注册且未中止，直接复用
+  // 页面级幂等防重：若当前页面句柄已有效注册且未中止，直接复用（若此前未检测到扩展则顺带补探一次）
   if (
     activeRegistration &&
     !activeRegistration.controller.signal.aborted &&
     win &&
     activeRegistration.targetWindow === win
   ) {
+    if (!activeRegistration.api) {
+      activeRegistration.tryProbe();
+    }
     return activeRegistration.handle;
   }
 
@@ -250,45 +338,6 @@ export function registerAilsWebMcp(options: RegisterWebMcpOptions = {}): AilsWeb
     getCurrentPathname,
   });
 
-  const { api, apiSource } = resolveModelContextApi(doc, nav);
-  const controller = new AbortController();
-  const registeredNames: string[] = [];
-
-  if (api) {
-    for (const tool of suite.tools) {
-      try {
-        registerSingleTool(api, tool, controller.signal);
-        registeredNames.push(tool.name);
-      } catch {
-        // 严格保证任何宿主兼容性异常不中断页面渲染
-      }
-    }
-  }
-
-  const badgeState: WebMcpBadgeState =
-    apiSource === 'none'
-      ? 'unsupported'
-      : registeredNames.length === suite.tools.length
-        ? 'ready'
-        : 'degraded';
-
-  const syncFooterBadge = () => {
-    mountWebMcpFooterBadge(doc, badgeState, registeredNames.length, options.basePath);
-  };
-
-  // 若 footer 尚未解析，挂载到 DOMContentLoaded；Astro 客户端导航兼容 astro:page-load
-  syncFooterBadge();
-  let domReadyListener: (() => void) | undefined;
-  let pageLoadListener: (() => void) | undefined;
-  if (doc && typeof doc.addEventListener === 'function') {
-    if (doc.readyState === 'loading') {
-      domReadyListener = () => syncFooterBadge();
-      doc.addEventListener('DOMContentLoaded', domReadyListener, { once: true });
-    }
-    pageLoadListener = () => syncFooterBadge();
-    doc.addEventListener('astro:page-load', pageLoadListener);
-  }
-
   const toolMetas: readonly WebMcpDebugToolMeta[] = Object.freeze(
     suite.tools.map((tool) =>
       Object.freeze({
@@ -300,47 +349,124 @@ export function registerAilsWebMcp(options: RegisterWebMcpOptions = {}): AilsWeb
     ),
   );
 
-  const handle: AilsWebMcpHandle = Object.freeze({
-    apiSource,
-    tools: toolMetas,
-    invoke: (name: string, args: Record<string, unknown> = {}) => suite.invoke(name, args),
-  });
+  const invokeTool = (name: string, args: Record<string, unknown> = {}) => suite.invoke(name, args);
+
+  const initialResolved = resolveModelContextApi(doc, nav);
+  const controller = new AbortController();
+  const initialRegisteredNames = initialResolved.api
+    ? registerToolsOnApi(initialResolved.api, suite.tools, controller.signal)
+    : [];
+
+  const initialHandle = buildDebugHandle(initialResolved.apiSource, toolMetas, invokeTool);
+
+  const resolveBadgeState = (
+    apiSource: ModelContextApiSource,
+    registeredCount: number,
+  ): WebMcpBadgeState =>
+    apiSource === 'none'
+      ? 'unsupported'
+      : registeredCount === suite.tools.length
+        ? 'ready'
+        : 'degraded';
 
   const pagehideListener = (event: Event) => {
     if ((event as PageTransitionEvent).persisted) return;
     cleanupAilsWebMcp();
   };
 
-  if (win) {
-    try {
-      Object.defineProperty(win, '__ailsWebMCP', {
-        value: handle,
-        writable: false,
-        configurable: true,
-        enumerable: true,
-      });
-    } catch {
-      // 忽略不可配置全局对象上的赋值受限
-    }
-
-    if (typeof win.addEventListener === 'function') {
-      win.addEventListener('pagehide', pagehideListener);
-    }
-
-    activeRegistration = {
-      controller,
-      api,
-      toolNames: registeredNames,
-      handle,
-      targetWindow: win,
-      pagehideListener,
-      domReadyListener,
-      pageLoadListener,
-      targetDocument: doc,
-    };
+  if (!win) {
+    mountWebMcpFooterBadge(
+      doc,
+      resolveBadgeState(initialResolved.apiSource, initialRegisteredNames.length),
+      initialRegisteredNames.length,
+      options.basePath,
+    );
+    return initialHandle;
   }
 
-  return handle;
+  defineDebugHandle(win, initialHandle);
+
+  const state: RegistrationState = {
+    controller,
+    api: initialResolved.api,
+    apiSource: initialResolved.apiSource,
+    toolNames: initialRegisteredNames,
+    handle: initialHandle,
+    targetWindow: win,
+    pagehideListener,
+    targetDocument: doc,
+    retryTimerIds: [],
+    tryProbe: () => {
+      if (activeRegistration !== state || state.controller.signal.aborted || state.api) {
+        return;
+      }
+      const nextResolved = resolveModelContextApi(doc, nav);
+      if (!nextResolved.api) return;
+
+      clearDelayedProbes(state);
+      const nextRegistered = registerToolsOnApi(
+        nextResolved.api,
+        suite.tools,
+        state.controller.signal,
+      );
+      state.api = nextResolved.api;
+      state.apiSource = nextResolved.apiSource;
+      state.toolNames = nextRegistered;
+      state.handle = buildDebugHandle(nextResolved.apiSource, toolMetas, invokeTool);
+      defineDebugHandle(win, state.handle);
+      syncFooterBadge();
+    },
+  };
+
+  const syncFooterBadge = () => {
+    mountWebMcpFooterBadge(
+      doc,
+      resolveBadgeState(state.apiSource, state.toolNames.length),
+      state.toolNames.length,
+      options.basePath,
+    );
+  };
+
+  activeRegistration = state;
+  syncFooterBadge();
+
+  // 若 footer 尚未解析，挂载到 DOMContentLoaded；Astro 客户端导航兼容 astro:page-load
+  if (doc && typeof doc.addEventListener === 'function') {
+    if (doc.readyState === 'loading') {
+      state.domReadyListener = () => {
+        if (!state.api) state.tryProbe();
+        syncFooterBadge();
+      };
+      doc.addEventListener('DOMContentLoaded', state.domReadyListener, { once: true });
+    }
+    state.pageLoadListener = () => {
+      if (!state.api) state.tryProbe();
+      syncFooterBadge();
+    };
+    doc.addEventListener('astro:page-load', state.pageLoadListener);
+  }
+
+  if (typeof win.addEventListener === 'function') {
+    win.addEventListener('pagehide', pagehideListener);
+  }
+
+  // 若首次未检测到 modelContext，兼容浏览器扩展在 load 或之后异步注入的时序
+  if (!state.api) {
+    if (typeof win.addEventListener === 'function') {
+      state.loadListener = () => {
+        state.tryProbe();
+      };
+      win.addEventListener('load', state.loadListener, { once: true });
+    }
+    for (const delayMs of RETRY_PROBE_DELAYS_MS) {
+      const timerId = globalThis.setTimeout(() => {
+        state.tryProbe();
+      }, delayMs);
+      state.retryTimerIds.push(timerId);
+    }
+  }
+
+  return state.handle;
 }
 
 // 浏览器页面加载时自动执行注册（Vitest/SSR 环境不触发无 window 执行）

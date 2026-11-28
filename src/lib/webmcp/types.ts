@@ -28,6 +28,7 @@ export interface WebMcpAnnotations {
 export interface JsonSchemaProperty {
   type: 'string' | 'number' | 'integer' | 'boolean' | 'array' | 'object';
   description?: string;
+  enum?: readonly string[];
   minimum?: number;
   maximum?: number;
   default?: unknown;
@@ -40,6 +41,19 @@ export interface WebMcpInputSchema {
   additionalProperties?: boolean;
 }
 
+export interface WebMcpTextContent {
+  type: 'text';
+  text: string;
+}
+
+export interface WebMcpCallToolResult {
+  content: WebMcpTextContent[];
+}
+
+export interface WebMcpExecutionContext {
+  signal?: AbortSignal;
+}
+
 export interface WebMcpToolDefinition<
   TArgs extends Record<string, unknown> = Record<string, unknown>,
   TResult = unknown,
@@ -47,15 +61,15 @@ export interface WebMcpToolDefinition<
   name: string;
   description: string;
   inputSchema: WebMcpInputSchema;
+  execute: (args: TArgs, context?: WebMcpExecutionContext | unknown) => Promise<TResult>;
   annotations: WebMcpAnnotations;
-  execute: (args: TArgs, client?: unknown) => Promise<TResult>;
 }
 
 export interface BrowserModelContext {
   registerTool: (
     tool: WebMcpToolDefinition<Record<string, unknown>, unknown>,
-    options?: { signal?: AbortSignal },
-  ) => void;
+    options?: { signal?: AbortSignal; exposedTo?: string[] },
+  ) => void | Promise<void>;
   unregisterTool?: (name: string) => void;
 }
 

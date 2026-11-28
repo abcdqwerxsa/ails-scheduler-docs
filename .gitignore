@@ -22,3 +22,6 @@ pnpm-debug.log*
 Thumbs.db
 *.swp
 *.swo
+
+# Local tooling
+.mwgrc

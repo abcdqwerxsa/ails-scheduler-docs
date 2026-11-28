@@ -737,4 +737,221 @@ describe('WebMCP 4 tools behavior & security', () => {
     ).rejects.toThrow('Refusing unsafe markdown URL from catalog');
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+
+  it('wraps registerTool execute() results as MCP text content blocks while keeping __ailsWebMCP.invoke() raw', async () => {
+    const registered: Array<{ def: WebMcpToolDefinition; signal?: AbortSignal }> = [];
+    const navMc: BrowserModelContext = {
+      registerTool: vi.fn((def, options) => {
+        registered.push({ def, signal: options?.signal });
+      }),
+    };
+
+    const { mockWin, mockDoc } = createMockWindowEnv('tools/cli-guide');
+    const mockNav = { modelContext: navMc } as unknown as Navigator;
+
+    const handle = registerAilsWebMcp({
+      windowObj: mockWin,
+      documentObj: mockDoc,
+      navigatorObj: mockNav,
+      fetcher: createMockFetcher(),
+    });
+
+    expect(registered).toHaveLength(4);
+
+    const callInputs: Record<string, Record<string, unknown>> = {
+      list_sections: { section: 'tools' },
+      search_docs: { query: 'ails 短码登录' },
+      get_doc_markdown: { slug: 'getting-started/overview' },
+      get_current_page: { include_markdown: false },
+    };
+
+    for (const { def } of registered) {
+      const args = callInputs[def.name] ?? {};
+      const mcpRes = (await def.execute(args)) as {
+        content: Array<{ type: string; text: string }>;
+      };
+      expect(mcpRes).toEqual({
+        content: [{ type: 'text', text: expect.any(String) }],
+      });
+      const parsed = JSON.parse(mcpRes.content[0].text) as unknown;
+      const rawRes = await handle.invoke(def.name, args);
+      expect(parsed).toEqual(rawRes);
+    }
+  });
+
+  it('auto-registers when navigator.modelContext is injected late on window load and updates badge & handle', () => {
+    const registered: string[] = [];
+    const unregistered: string[] = [];
+    const { target, mockWin, mockDoc, footerMeta } = createMockWindowEnv('tools/cli-guide', true);
+    const mockNav: { modelContext?: BrowserModelContext } = {};
+
+    const initialHandle = registerAilsWebMcp({
+      windowObj: mockWin,
+      documentObj: mockDoc,
+      navigatorObj: mockNav as Navigator,
+      fetcher: createMockFetcher(),
+    });
+
+    expect(initialHandle.apiSource).toBe('none');
+    expect(mockWin.__ailsWebMCP?.apiSource).toBe('none');
+    expect(footerMeta?.children[0]?.getAttribute('data-webmcp-state')).toBe('unsupported');
+    expect(footerMeta?.children[0]?.querySelector('.ails-webmcp-badge__state')?.textContent).toBe('N/A');
+
+    // 模拟浏览器扩展（如 Muse）在 window.load 时才注入 navigator.modelContext
+    mockNav.modelContext = {
+      registerTool: vi.fn((def) => {
+        registered.push(def.name);
+      }),
+      unregisterTool: vi.fn((name) => {
+        unregistered.push(name);
+      }),
+    };
+
+    target.dispatchEvent(new Event('load'));
+
+    expect(registered).toEqual([
+      'list_sections',
+      'search_docs',
+      'get_doc_markdown',
+      'get_current_page',
+    ]);
+    expect(mockWin.__ailsWebMCP?.apiSource).toBe('navigator.modelContext');
+    expect(footerMeta?.children[0]?.getAttribute('data-webmcp-state')).toBe('ready');
+    expect(footerMeta?.children[0]?.querySelector('.ails-webmcp-badge__state')?.textContent).toBe(
+      'RO · 4 TOOLS',
+    );
+
+    // pagehide 后应完整注销延迟补注册的 4 个工具
+    target.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }));
+    expect(unregistered).toEqual([
+      'list_sections',
+      'search_docs',
+      'get_doc_markdown',
+      'get_current_page',
+    ]);
+  });
+
+  it('auto-registers via retry timers for async extension injection and cancels pending timers on success or cleanup', () => {
+    vi.useFakeTimers();
+    try {
+      const registered: string[] = [];
+      const { target, mockWin, mockDoc, footerMeta } = createMockWindowEnv('tools/cli-guide', true);
+      const mockNav: { modelContext?: BrowserModelContext } = {};
+
+      registerAilsWebMcp({
+        windowObj: mockWin,
+        documentObj: mockDoc,
+        navigatorObj: mockNav as Navigator,
+        fetcher: createMockFetcher(),
+      });
+
+      // 250ms 时扩展尚未注入，仍处于降级状态
+      vi.advanceTimersByTime(250);
+      expect(mockWin.__ailsWebMCP?.apiSource).toBe('none');
+      expect(registered).toHaveLength(0);
+
+      // 在 800ms 定时器触发前扩展异步挂载了 navigator.modelContext
+      mockNav.modelContext = {
+        registerTool: vi.fn((def) => {
+          registered.push(def.name);
+        }),
+      };
+
+      vi.advanceTimersByTime(550);
+      expect(registered).toHaveLength(4);
+      expect(mockWin.__ailsWebMCP?.apiSource).toBe('navigator.modelContext');
+      expect(footerMeta?.children[0]?.getAttribute('data-webmcp-state')).toBe('ready');
+      expect(footerMeta?.children[0]?.querySelector('.ails-webmcp-badge__state')?.textContent).toBe(
+        'RO · 4 TOOLS',
+      );
+
+      // 后续 2000ms 定时器已被清除，不应重复注册
+      vi.advanceTimersByTime(2000);
+      expect(registered).toHaveLength(4);
+
+      cleanupAilsWebMcp();
+
+      // 验证在扩展始终未注入的场景下调用 pagehide / cleanup 会取消所有未触发定时器
+      const lateRegistered: string[] = [];
+      const secondEnv = createMockWindowEnv('getting-started/overview', true);
+      const secondNav: { modelContext?: BrowserModelContext } = {};
+      registerAilsWebMcp({
+        windowObj: secondEnv.mockWin,
+        documentObj: secondEnv.mockDoc,
+        navigatorObj: secondNav as Navigator,
+        fetcher: createMockFetcher(),
+      });
+
+      secondEnv.target.dispatchEvent(new Event('pagehide'));
+      secondNav.modelContext = {
+        registerTool: vi.fn((def) => {
+          lateRegistered.push(def.name);
+        }),
+      };
+      vi.advanceTimersByTime(5000);
+      expect(lateRegistered).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('honors per-execution AbortSignal, rejects async registerTool rejections safely, and returns structured errors on non-abort network errors', async () => {
+    const asyncRejectApi: BrowserModelContext = {
+      registerTool: vi.fn((_def, options) => {
+        if (options !== undefined) {
+          return Promise.reject(new TypeError('Async options unsupported'));
+        }
+        return Promise.resolve();
+      }),
+    };
+
+    const { mockWin, mockDoc } = createMockWindowEnv('getting-started/overview');
+    registerAilsWebMcp({
+      windowObj: mockWin,
+      documentObj: mockDoc,
+      navigatorObj: { modelContext: asyncRejectApi } as unknown as Navigator,
+      fetcher: createMockFetcher(),
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(asyncRejectApi.registerTool).toHaveBeenCalledTimes(8); // 4 次 options 异步拒绝后各回退 1 次单参
+
+    cleanupAilsWebMcp();
+
+    // 验证 execute(args, { signal }) 透传并响应取消信号（中止时重新抛出；非中止网络错误结构化返回）
+    const failingFetch = vi.fn(async (_input: string, init?: RequestInit) => {
+      if (init?.signal?.aborted) {
+        throw new Error('Aborted before fetch');
+      }
+      return new Response('Server Error', { status: 500 });
+    });
+
+    const suite = createAilsWebMcpTools({ fetcher: failingFetch });
+    const getDocTool = suite.tools.find((t) => t.name === 'get_doc_markdown')!;
+
+    // 验证 inputSchema 声明了 enum 且不重复默认值/上下限到 description
+    const listSectionsTool = suite.tools.find((t) => t.name === 'list_sections')!;
+    expect(listSectionsTool.inputSchema.properties.section.enum).toEqual([
+      'getting-started',
+      'console',
+      'team',
+      'tools',
+    ]);
+    expect(getDocTool.inputSchema.properties.max_chars.description).not.toMatch(/500|32000|16000/);
+
+    // 1. 非中止的 HTTP 500 错误：结构化返回 { error: "EXECUTION_ERROR", message } 而非 throw
+    const structuredErr = (await getDocTool.execute(null as unknown as Record<string, unknown>)) as {
+      content: Array<{ type: string; text: string }>;
+    };
+    const parsedErr = JSON.parse(structuredErr.content[0].text) as { error: string; message: string };
+    expect(parsedErr.error).toBe('EXECUTION_ERROR');
+    expect(parsedErr.message).toContain('Unable to load MCP catalog');
+
+    // 2. 执行级 AbortSignal 已中止：按 WebMCP 规范重新抛出异常，不吞掉取消态
+    const execController = new AbortController();
+    execController.abort(new Error('Agent cancelled execution'));
+    await expect(
+      getDocTool.execute({ slug: 'getting-started/overview' }, { signal: execController.signal }),
+    ).rejects.toThrow('Agent cancelled execution');
+  });
 });
