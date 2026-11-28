@@ -31,6 +31,14 @@ export default defineConfig({
       components: {
         Head: './src/components/Head.astro',
       },
+      social: [
+        { icon: 'external', label: '官网 (ailuoshu.com)', href: 'https://www.ailuoshu.com' },
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/abcdqwerxsa/ails-scheduler-docs',
+        },
+      ],
       plugins: [
         starlightThemeBlack({
           navLinks: [
