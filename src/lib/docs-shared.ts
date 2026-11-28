@@ -75,13 +75,10 @@ export interface SectionDefinition {
 }
 
 export const DOC_SECTIONS: readonly SectionDefinition[] = [
-  { id: 'getting-started', label: '快速入门', order: 1 },
-  { id: 'architecture', label: '架构与调度', order: 2 },
-  { id: 'console', label: '控制台指南', order: 3 },
-  { id: 'administration', label: '平台治理', order: 4 },
-  { id: 'developer', label: '开发者与 CLI / MCP', order: 5 },
-  { id: 'operations', label: '部署与运维', order: 6 },
-  { id: 'ai-docs', label: 'AI 文档与 WebMCP', order: 7 },
+  { id: 'getting-started', label: '快速开始', order: 1 },
+  { id: 'console', label: '控制台使用指南', order: 2 },
+  { id: 'team', label: '团队与权限管理', order: 3 },
+  { id: 'tools', label: '命令行与 AI 助手', order: 4 },
 ];
 
 export interface DocHeading {

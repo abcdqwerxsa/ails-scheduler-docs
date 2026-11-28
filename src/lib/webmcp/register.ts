@@ -18,7 +18,7 @@ export interface RegisterWebMcpOptions extends WebMcpRuntimeDependencies {
 }
 
 const WEBMCP_BADGE_ID = 'ails-webmcp-badge';
-const WEBMCP_BADGE_HREF = '/ai-docs/webmcp-and-llms/';
+const WEBMCP_BADGE_HREF = '/tools/ai-docs/';
 
 interface RegistrationState {
   controller: AbortController;
@@ -42,23 +42,23 @@ function resolveBadgeText(state: WebMcpBadgeState, toolCount: number): {
     case 'ready':
       return {
         stateText: toolCount > 0 ? `RO · ${toolCount} TOOLS` : 'READ-ONLY',
-        description: `WebMCP 已就绪：已注册 ${toolCount} 个只读文档检索工具（readOnlyHint: true），点击查看协议说明`,
+        description: `文档助手已就绪：支持只读检索 ${toolCount} 项文档内容（不会修改任何数据），点击查看使用说明`,
       };
     case 'degraded':
       return {
         stateText: 'DEGRADED',
-        description: 'WebMCP 工具注册受限，文档正文、搜索与 /llms.txt 仍可正常访问',
+        description: '文档助手部分功能受限，所有页面内容与 /llms.txt 文档汇总仍可正常使用',
       };
     case 'initializing':
       return {
         stateText: 'INIT',
-        description: '正在检测浏览器 WebMCP 支持并注册只读文档工具',
+        description: '正在检测浏览器文档助手能力并加载只读检索功能',
       };
     case 'unsupported':
     default:
       return {
         stateText: 'N/A',
-        description: '当前浏览器未启用 WebMCP (modelContext) 接口，文档阅读与站内搜索不受影响',
+        description: '当前浏览器未开启网页文档助手扩展，不影响网页阅读与站内搜索',
       };
   }
 }

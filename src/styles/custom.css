@@ -322,7 +322,7 @@
   }
 
   /* =========================================================
-   * 5. Splash 首页蓝图底面与 01–06 瑞士等宽编号
+   * 5. Splash 首页蓝图底面与 01–04 瑞士等宽编号
    * ========================================================= */
   :root[data-theme] .main-pane:has(.hero) .hero {
     position: relative;
@@ -364,7 +364,7 @@
 
   @media (min-width: 64rem) {
     .main-pane:has(.hero) .card-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 

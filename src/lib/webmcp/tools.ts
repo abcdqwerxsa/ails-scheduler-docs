@@ -271,6 +271,9 @@ export function createAilsWebMcpTools(
 
   async function fetchSameOriginMarkdown(doc: McpCatalogDoc): Promise<string> {
     const markdownUrl = resolveCatalogMarkdownUrl(doc);
+    if (typeof markdownUrl !== 'string' || !markdownUrl) {
+      throw new Error(`Refusing unsafe markdown URL from catalog: ${String(markdownUrl)}`);
+    }
     const matchesBase = !effectiveBase || markdownUrl.startsWith(`${effectiveBase}/`);
     const relativeMdPath = stripBasePath(markdownUrl, effectiveBase);
     if (!matchesBase || !SAFE_MARKDOWN_PATH_RE.test(relativeMdPath) || markdownUrl.includes('..')) {
@@ -491,7 +494,7 @@ export function createAilsWebMcpTools(
           section: {
             type: 'string',
             description:
-              '可选，过滤指定分区 ID（如 getting-started、architecture、console、administration、developer、operations、ai-docs）。',
+              '可选，过滤指定分区 ID（如 getting-started、console、team、tools）。',
           },
           include_headings: {
             type: 'boolean',
@@ -542,7 +545,7 @@ export function createAilsWebMcpTools(
         properties: {
           slug: {
             type: 'string',
-            description: '目标文档 slug（必须命中 /mcp-catalog.json 目录，如 developer/cli-guide）。',
+            description: '目标文档 slug（必须命中目录白名单，如 tools/cli-guide）。',
           },
           heading: {
             type: 'string',

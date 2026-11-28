@@ -1,33 +1,33 @@
 ---
-title: 平台总览与核心概念
-description: 了解 AILS 异构算力与推理调度平台的核心定位、四大交互入口与异构加速架构。
+title: 平台简介
+description: 1 分钟了解 AILS Scheduler 的核心研发能力，以及网页控制台、命令行与 AI 助手三种日常使用方式。
 sidebar:
   order: 1
 ---
 
-**AILS Scheduler** 是面向 **NVIDIA GPU** 与 **昇腾 Ascend NPU** 异构集群构建的企业级 AI 算力调度与推理服务平台。平台将单二进制控制面与 Kubernetes / Volcano 批调度数据面结合，覆盖从数据标注、数据集封存、训练微调、交互式云端 IDE 到 OpenAI 兼容推理网关的全生命周期。
+**AILS Scheduler** 是一站式云端 AI 算力与模型研发平台，帮助算法工程师、科研开发者与业务团队把精力聚焦在数据、代码与模型效果本身，无需自己搭建和维护复杂的显卡集群环境。
 
-## 核心设计特征
+## 平台能帮你完成什么
 
-1. **单控制面零外部运行时交付**：控制面由 Go 编译为单个无 CGO 静态二进制（内嵌 React Web 控制台与 SQLite/PostgreSQL 存储适配），同时对外提供 `/v1/*` 管理 API 与 `/gw/<slug>/v1` 推理代理。
-2. **原生异构加速调度**：基于 Volcano 批调度器与 Kubernetes 原生 DRA（Dynamic Resource Allocation），支持 NVIDIA GPU（`hami-core-gpu.project-hami.io`）与昇腾 Ascend NPU（`npu-hamivnpucore.project-hami.io`）的整卡与细粒度显存/算力切分。
-3. **四位一体开发者入口**：所有平台能力围绕同一套控制面契约暴露，支持团队成员、自动化脚本与 AI Agent 按场景自由切换：
+覆盖从数据准备到模型上线的完整研发闭环：
 
-| 交互入口 | 典型使用方 | 核心优势 |
+1. **数据准备与标注**：团队独立存储空间管理文本、图像、音视频等多类型数据集，支持协同标注与审核回流，封存为不可篡改的正式训练版本。
+2. **模型训练与微调**：无需从零写配置即可发起主流大模型微调（如 LoRA、QLoRA 与全参微调），也支持灵活定制单卡、多卡与多机分布式训练任务，并拖拽编排自动化建模流水线。
+3. **云端开发环境（IDE）**：直接在浏览器打开网页版 VS Code（`code-server`）、JupyterLab 或远程图形桌面（`KasmVNC`），随时随地写代码和做交互实验，闲置或停止后自动释放加速卡、保留工作文件。
+4. **在线模型服务发布**：一键将训练成果发布成高并发、可弹性扩缩容的在线推理服务，直接获得兼容 OpenAI 格式的接口地址，并在 **AI 工坊** 在线对话对比调参。
+5. **团队协作与用量透明**：按工作空间隔离资产、按项目核算额度与费用明细，支持细粒度成员授权与操作记录可查。
+
+## 三种使用方式
+
+你可以按自己的工作习惯随时切换，所有方式背后的项目资产与权限完全互通：
+
+| 使用方式 | 适用人群与场景 | 核心优势 |
 | :--- | :--- | :--- |
-| **Web 控制台**（`/console/`） | 算法研发、平台管理员 | 可视化全链路工作台、`/console/screen` 运维大屏与账户 PAT/MFA 管理 |
-| **`ails` CLI** | 个人开发机、云端 IDE 终端 | 零依赖单二进制，支持 PKCE / 设备码登录、S3 分片直传与实时日志流 |
-| **REST API & PAT** | CI/CD 流水线、外部系统 | 细粒度 Scope/项目/CIDR 约束的 `ails_pat_` 令牌，配套 `/v1/openapi.json` |
-| **MCP Code Mode**（`ails mcp serve`） | AI Coding Agent | 恒定 3 工具（`whoami` / `search` / `execute`）+ Goja 隔离沙箱，节省 90%+ 上下文 Token |
-
-## 业务域全景
-
-- **数据与模型资产**：Label Studio 数据标注整合、路线 B 多桶隔离存储、Staging 并发分片直传、不可变 Seal 封存与模型血缘追踪。
-- **计算工作负载**：支持自定义/分布式训练（`custom` / `train` / `distributed`）、基于 LLaMA-Factory 与 MindSpeed-LLM 的模型微调、拖拽式可视化建模以及三形态云端 IDE（Jupyter / code-server / KasmVNC）。
-- **推理服务与网关**：支持 vLLM、SGLang 与 vLLM-Ascend 引擎部署、基于 QPS/NPU 的弹性扩缩容、模型路由与服务级虚拟 API Key 轮换。
-- **企业治理底座**：Workspace / Project 两级租户、23 个不可变 PermissionSet、OIDC/LDAP 身份对接、Cilium Gateway + eBPF 网络限速、8 维计量计费与 400 天审计日志。
+| **网页控制台（推荐主入口）** | 绝大多数日常开发、模型微调、服务发布、团队管理与账单查看 | 打开浏览器即可可视化完成全流程操作，实时查看曲线、状态与日志 |
+| **命令行工具（`ails`）** | 需要高速上传大数据集、用脚本批量提任务或在终端盯实时日志 | 单个工具开箱即用，云端 IDE 内已预装，支持断点续传大文件 |
+| **连接 AI 编程助手** | 习惯在 Cursor、Claude 等工具中用自然语言协作 | 用对话直接查剩余算力、排查报错原因或定位关键日志，省去翻找页面 |
 
 ## 下一步
 
-- 按 [5 分钟快速上手](/ails-scheduler-docs/getting-started/quickstart/) 完成 CLI 登录并提交首个验证任务；
-- 查阅 [核心概念模型](/ails-scheduler-docs/getting-started/concepts/) 理解工作空间、项目、算力池与不可变版本边界。
+- 跟着 [5 分钟快速上手](/ails-scheduler-docs/getting-started/quickstart/) 在网页端跑通你的第一个云端开发或模型体验任务；
+- 花 2 分钟阅读 [基础概念与算力规则](/ails-scheduler-docs/getting-started/concepts/)，掌握工作空间、数据封存与抢占性选项，避免常见踩坑。

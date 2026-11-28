@@ -1,21 +1,18 @@
 ---
 title: AILS Scheduler
-description: 面向 NVIDIA GPU 与昇腾 Ascend NPU 的异构算力调度、推理网关与 CLI / MCP 平台文档。
+description: 面向算法研发与业务团队的云端算力使用指南，覆盖数据准备、模型训练微调、云端开发环境与在线 AI 服务发布。
 template: splash
 hero:
   layout: banner
-  announcement:
-    text: WebMCP 只读检索与 /llms.txt 已就绪
-    link: /ails-scheduler-docs/ai-docs/webmcp-and-llms/
   title: AILS Scheduler
-  tagline: 面向 NVIDIA GPU 与昇腾 Ascend NPU 的异构算力调度、推理网关与 CLI / MCP 平台文档。
+  tagline: 面向算法研发与业务团队的云端算力使用指南，覆盖数据准备、模型训练微调、云端开发环境与在线 AI 服务发布。
   actions:
     - text: 快速开始
       link: /ails-scheduler-docs/getting-started/overview/
       variant: primary
       icon: right-arrow
-    - text: CLI & MCP 指南
-      link: /ails-scheduler-docs/developer/cli-guide/
+    - text: 控制台指南
+      link: /ails-scheduler-docs/console/workspace-and-labeling/
       variant: secondary
 ---
 
@@ -25,43 +22,29 @@ import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 <CardGrid>
   <LinkCard
-    title="快速入门"
-    description="平台能力总览、5 分钟快速上手与租户资源边界定义。"
+    title="快速开始"
+    description="了解平台核心能力、5 分钟跑通首个任务，掌握算力额度与常见问题。"
     href="/ails-scheduler-docs/getting-started/overview/"
   />
   <LinkCard
-    title="架构与调度"
-    description="Volcano 借用抢占机制、HAMi / Ascend DRA 切片与多集群高可用。"
-    href="/ails-scheduler-docs/architecture/scheduling-and-quota/"
-  />
-  <LinkCard
-    title="控制台指南"
-    description="数据标注、数据集封存、微调训练、云端 IDE 与推理网关操作。"
+    title="控制台使用指南"
+    description="数据标注与版本管理、模型训练微调、云端 IDE、在线推理与费用查看。"
     href="/ails-scheduler-docs/console/workspace-and-labeling/"
   />
   <LinkCard
-    title="平台治理"
-    description="多租户 RBAC 矩阵、PAT 安全加密、Cilium 网络治理与计费审计。"
-    href="/ails-scheduler-docs/administration/tenants-and-rbac/"
+    title="团队与权限管理"
+    description="工作空间与项目分工、成员角色授权、账号安全、访问令牌与操作审计。"
+    href="/ails-scheduler-docs/team/members-and-roles/"
   />
   <LinkCard
-    title="开发者与 CLI / MCP"
-    description="单二进制 ails CLI、OpenAPI 目录与低 Token MCP Code Mode。"
-    href="/ails-scheduler-docs/developer/cli-guide/"
-  />
-  <LinkCard
-    title="部署与运维"
-    description="k3s + Volcano + DRA 生产部署、环境变量参考、镜像矩阵与排障。"
-    href="/ails-scheduler-docs/operations/production-deployment/"
+    title="命令行与 AI 助手"
+    description="在终端高效上传数据与管理任务，或连接 Cursor / Claude 辅助日常操作。"
+    href="/ails-scheduler-docs/tools/cli-guide/"
   />
 </CardGrid>
 
-## CLI 与静态 AI 协议速查
+## 常用快捷入口
 
-```sh
-# 登录控制面并校验默认上下文与算力池配额
-ails auth login --server https://ails.example.com
-ails pools quotas -o json
-```
-
-- **AI Agent 静态索引**：[/llms.txt](/ails-scheduler-docs/llms.txt) · [/mcp-catalog.json](/ails-scheduler-docs/mcp-catalog.json) · [/mcp-search-index.json](/ails-scheduler-docs/mcp-search-index.json)
+- **初次使用**：跟随 [5 分钟快速上手](/ails-scheduler-docs/getting-started/quickstart/) 完成首个云端任务体验。
+- **遇到问题**：任务排队、数据集不可选或环境重启相关疑问，可先查看 [常见问题](/ails-scheduler-docs/getting-started/faq/)。
+- **让 AI 辅助查文档**：将本站 [文档汇总（llms.txt）](/ails-scheduler-docs/llms.txt) 发给你的 AI 助手，或阅读 [让 AI 助手阅读本文档](/ails-scheduler-docs/tools/ai-docs/)。

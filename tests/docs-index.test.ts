@@ -21,7 +21,7 @@ describe('docs-index static pipeline', () => {
       '} from "@astrojs/starlight/components";',
       '',
       '<Aside type="note" title="提示">',
-      '请使用 https://<HOST_IP>:8080 与 <API_TOKEN> 访问。',
+      '请使用 https://ails.example.com 与 <API_TOKEN> 访问。',
       '</Aside>',
       '',
       '```ts',
@@ -29,7 +29,7 @@ describe('docs-index static pipeline', () => {
       '```',
       '',
       '<CardGrid>',
-      '  <LinkCard title="CLI 指南" href="/developer/cli-guide/" description="命令行文档" />',
+      '  <LinkCard title="命令行工具快速上手" href="/tools/cli-guide/" description="命令行指南" />',
       '</CardGrid>',
     ].join('\n');
 
@@ -42,12 +42,11 @@ describe('docs-index static pipeline', () => {
     expect(md).toContain('> 简介信息');
     expect(md).not.toContain("@astrojs/starlight/components");
     expect(md).toContain("import { something } from 'example-pkg';");
-    expect(md).toContain('<HOST_IP>');
     expect(md).toContain('<API_TOKEN>');
-    expect(md).toContain('- [CLI 指南](/developer/cli-guide/) — 命令行文档');
+    expect(md).toContain('- [命令行工具快速上手](/tools/cli-guide/) — 命令行指南');
   });
 
-  it('builds catalog and plain-text search chunks with terms', () => {
+  it('builds 4-section catalog and plain-text search chunks with terms', () => {
     const docs = [
       {
         id: 'index',
@@ -56,21 +55,27 @@ describe('docs-index static pipeline', () => {
         body: '## 导航\n\n欢迎来到 AILS 文档站。',
       },
       {
-        id: 'developer/cli-guide',
-        title: 'CLI 指南',
-        description: '命令行与 MCP',
-        body: '## 认证\n\n运行 `ails auth status -o json` 查看状态。',
+        id: 'tools/cli-guide',
+        title: '命令行工具快速上手',
+        description: '终端上传数据与常用操作',
+        body: '## 认证\n\n运行 `ails auth status` 查看登录状态。',
         sidebarOrder: 1,
       },
     ];
 
-    const catalog = buildCatalogFromDocs(docs, 'https://ails-docs.example.com');
+    const catalog = buildCatalogFromDocs(docs, 'https://abcdqwerxsa.github.io');
     expect(catalog.schema_version).toBe('1.0.0');
     expect(catalog.locale).toBe('zh-CN');
-    expect(catalog.sections).toHaveLength(7);
+    expect(catalog.sections).toHaveLength(4);
+    expect(catalog.sections.map((s) => s.id)).toEqual([
+      'getting-started',
+      'console',
+      'team',
+      'tools',
+    ]);
     expect(catalog.docs.map((d) => d.md_url)).toEqual([
       '/md/index.md',
-      '/md/developer/cli-guide.md',
+      '/md/tools/cli-guide.md',
     ]);
 
     const searchIndex = buildSearchIndexFromDocs(docs);
@@ -79,29 +84,29 @@ describe('docs-index static pipeline', () => {
       true,
     );
 
-    const parsed = extractHeadingsAndChunks('# CLI 指南\n\n## 认证\n\n内容', {
-      slug: 'developer/cli-guide',
-      section: 'developer',
-      title: 'CLI 指南',
-      url: '/developer/cli-guide/',
-      md_url: '/md/developer/cli-guide.md',
+    const parsed = extractHeadingsAndChunks('# 命令行工具快速上手\n\n## 认证\n\n内容', {
+      slug: 'tools/cli-guide',
+      section: 'tools',
+      title: '命令行工具快速上手',
+      url: '/tools/cli-guide/',
+      md_url: '/md/tools/cli-guide.md',
     });
     expect(parsed.headings).toEqual([{ depth: 2, text: '认证', anchor: '认证' }]);
   });
 
   it('matches Starlight github-slugger for underscores, markdown links, and operators like +', () => {
-    expect(slugifyHeading('read_only_hint 参数与 [WebMCP 指南](/ai-docs/webmcp-and-llms/)')).toBe(
-      'read_only_hint-参数与-webmcp-指南',
+    expect(slugifyHeading('read_only_hint 参数与 [AI 文档指南](/tools/ai-docs/)')).toBe(
+      'read_only_hint-参数与-ai-文档指南',
     );
-    expect(slugifyHeading('CLI + MCP 双通道调度')).toBe('cli--mcp-双通道调度');
+    expect(slugifyHeading('命令行 + AI 助手协作')).toBe('命令行--ai-助手协作');
     expect(slugifyHeading('get_doc_markdown 工具调用')).toBe('get_doc_markdown-工具调用');
 
     const parsed = extractHeadingsAndChunks('## get_current_page + read_only_hint\n\n正文内容', {
-      slug: 'ai-docs/webmcp-and-llms',
-      section: 'ai-docs',
-      title: 'WebMCP 与 LLMs',
-      url: '/ai-docs/webmcp-and-llms/',
-      md_url: '/md/ai-docs/webmcp-and-llms.md',
+      slug: 'tools/ai-docs',
+      section: 'tools',
+      title: '让 AI 助手阅读本文档',
+      url: '/tools/ai-docs/',
+      md_url: '/md/tools/ai-docs.md',
     });
     expect(parsed.headings).toEqual([
       {
@@ -124,10 +129,10 @@ describe('docs-index static pipeline', () => {
       '/md/index.md',
     );
     expect(slugFromPathname('/ails-scheduler-docs/', '/ails-scheduler-docs')).toBe('index');
-    expect(slugFromPathname('/ails-scheduler-docs/developer/cli-guide', '/ails-scheduler-docs')).toBe(
-      'developer/cli-guide',
+    expect(slugFromPathname('/ails-scheduler-docs/tools/cli-guide', '/ails-scheduler-docs')).toBe(
+      'tools/cli-guide',
     );
-    expect(slugFromPathname('/developer/cli-guide/', '/ails-scheduler-docs')).toBeNull();
+    expect(slugFromPathname('/tools/cli-guide/', '/ails-scheduler-docs')).toBeNull();
 
     const docs = [
       {
@@ -137,10 +142,10 @@ describe('docs-index static pipeline', () => {
         body: '## 导航\n\n欢迎来到 AILS 文档站。',
       },
       {
-        id: 'developer/cli-guide',
-        title: 'CLI 指南',
-        description: '命令行与 MCP',
-        body: '## 认证\n\n运行 `ails auth status -o json` 查看状态。',
+        id: 'tools/cli-guide',
+        title: '命令行工具快速上手',
+        description: '终端上传数据与常用操作',
+        body: '## 认证\n\n运行 `ails auth status` 查看状态。',
         sidebarOrder: 1,
       },
     ];
@@ -148,21 +153,22 @@ describe('docs-index static pipeline', () => {
     const catalog = buildCatalogFromDocs(docs, 'https://abcdqwerxsa.github.io', '/ails-scheduler-docs');
     expect(catalog.site).toBe('https://abcdqwerxsa.github.io');
     expect(catalog.llms.index).toBe('/ails-scheduler-docs/llms.txt');
-    expect(catalog.llms.sets['cli-and-mcp']).toBe('/ails-scheduler-docs/_llms-txt/cli-and-mcp.txt');
+    expect(catalog.llms.sets['user-guide']).toBe('/ails-scheduler-docs/_llms-txt/user-guide.txt');
+    expect(catalog.llms.sets['cli-and-ai']).toBe('/ails-scheduler-docs/_llms-txt/cli-and-ai.txt');
     expect(catalog.docs.map((d) => d.url)).toEqual([
       '/ails-scheduler-docs/',
-      '/ails-scheduler-docs/developer/cli-guide/',
+      '/ails-scheduler-docs/tools/cli-guide/',
     ]);
     expect(catalog.docs.map((d) => d.markdown_url)).toEqual([
       '/ails-scheduler-docs/md/index.md',
-      '/ails-scheduler-docs/md/developer/cli-guide.md',
+      '/ails-scheduler-docs/md/tools/cli-guide.md',
     ]);
 
     const searchIndex = buildSearchIndexFromDocs(docs, '/ails-scheduler-docs');
     const cliChunk = searchIndex.chunks.find(
-      (c) => c.slug === 'developer/cli-guide' && c.heading === '认证',
+      (c) => c.slug === 'tools/cli-guide' && c.heading === '认证',
     );
-    expect(cliChunk?.url).toBe('/ails-scheduler-docs/developer/cli-guide/#认证');
-    expect(cliChunk?.markdown_url).toBe('/ails-scheduler-docs/md/developer/cli-guide.md');
+    expect(cliChunk?.url).toBe('/ails-scheduler-docs/tools/cli-guide/#认证');
+    expect(cliChunk?.markdown_url).toBe('/ails-scheduler-docs/md/tools/cli-guide.md');
   });
 });

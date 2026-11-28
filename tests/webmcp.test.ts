@@ -6,46 +6,57 @@ import type { BrowserModelContext, WebMcpToolDefinition } from '../src/lib/webmc
 
 const SAMPLE_CATALOG: McpCatalog = {
   schema_version: '1.0.0',
-  site: 'https://ails-docs.example.com',
+  site: 'https://abcdqwerxsa.github.io',
   locale: 'zh-CN',
   llms: {
     index: '/llms.txt',
     small: '/llms-small.txt',
     full: '/llms-full.txt',
     sets: {
-      'cli-and-mcp': '/_llms-txt/cli-and-mcp.txt',
-      deployment: '/_llms-txt/deployment.txt',
-      console: '/_llms-txt/console.txt',
+      'user-guide': '/_llms-txt/user-guide.txt',
+      'cli-and-ai': '/_llms-txt/cli-and-ai.txt',
     },
   },
   sections: [
-    { id: 'getting-started', label: '快速入门', order: 1, doc_count: 1, docs: ['getting-started/overview'] },
-    { id: 'developer', label: '开发者与 CLI / MCP', order: 5, doc_count: 1, docs: ['developer/cli-guide'] },
+    {
+      id: 'getting-started',
+      label: '快速开始',
+      order: 1,
+      doc_count: 1,
+      docs: ['getting-started/overview'],
+    },
+    {
+      id: 'tools',
+      label: '命令行与 AI 助手',
+      order: 4,
+      doc_count: 1,
+      docs: ['tools/cli-guide'],
+    },
   ],
   docs: [
     {
       slug: 'getting-started/overview',
       section: 'getting-started',
-      title: '平台总览与核心概念',
-      description: '了解 AILS 异构算力调度平台。',
+      title: '平台简介',
+      description: '1 分钟了解 AILS 平台核心研发能力。',
       url: '/getting-started/overview/',
       md_url: '/md/getting-started/overview.md',
       markdown_url: '/md/getting-started/overview.md',
-      headings: [{ depth: 2, text: '核心定位', anchor: '核心定位' }],
+      headings: [{ depth: 2, text: '三种使用方式', anchor: '三种使用方式' }],
       word_count: 120,
       order: 1,
     },
     {
-      slug: 'developer/cli-guide',
-      section: 'developer',
-      title: 'ails CLI 与 MCP Code Mode',
-      description: 'CLI 命令行与 MCP 工具指南。',
-      url: '/developer/cli-guide/',
-      md_url: '/md/developer/cli-guide.md',
-      markdown_url: '/md/developer/cli-guide.md',
+      slug: 'tools/cli-guide',
+      section: 'tools',
+      title: '命令行工具快速上手',
+      description: '安装 ails 命令行工具与常用命令速查。',
+      url: '/tools/cli-guide/',
+      md_url: '/md/tools/cli-guide.md',
+      markdown_url: '/md/tools/cli-guide.md',
       headings: [
-        { depth: 2, text: '快速认证', anchor: '快速认证' },
-        { depth: 2, text: 'MCP Code Mode 四步工作流', anchor: 'mcp-code-mode-四步工作流' },
+        { depth: 2, text: '登录与切换默认项目', anchor: '登录与切换默认项目' },
+        { depth: 2, text: '6 类高频日常命令速查', anchor: '6-类高频日常命令速查' },
       ],
       word_count: 300,
       order: 1,
@@ -65,36 +76,36 @@ const SAMPLE_SEARCH_INDEX: McpSearchIndex = {
       id: 'getting-started/overview#0',
       slug: 'getting-started/overview',
       section: 'getting-started',
-      title: '平台总览与核心概念',
-      heading: '核心定位',
-      heading_path: ['平台总览与核心概念', '核心定位'],
-      url: '/getting-started/overview/#核心定位',
+      title: '平台简介',
+      heading: '三种使用方式',
+      heading_path: ['平台简介', '三种使用方式'],
+      url: '/getting-started/overview/#三种使用方式',
       md_url: '/md/getting-started/overview.md',
       markdown_url: '/md/getting-started/overview.md',
-      text: 'AILS Scheduler 面向 GPU 与昇腾 Ascend NPU 提供统一批调度与推理网关能力。',
-      terms: ['ails', 'scheduler', 'gpu', 'ascend', 'npu', '统一', '调度', '推理'],
+      text: 'AILS Scheduler 是一站式云端算力调度与模型微调推理平台，支持网页控制台、命令行与 AI 助手。',
+      terms: ['ails', 'scheduler', '网页', '控制台', '命令行', '调度', '微调', '推理'],
     },
     {
-      id: 'developer/cli-guide#0',
-      slug: 'developer/cli-guide',
-      section: 'developer',
-      title: 'ails CLI 与 MCP Code Mode',
-      heading: '快速认证',
-      heading_path: ['ails CLI 与 MCP Code Mode', '快速认证'],
-      url: '/developer/cli-guide/#快速认证',
-      md_url: '/md/developer/cli-guide.md',
-      markdown_url: '/md/developer/cli-guide.md',
-      text: `执行 ails auth login --no-browser 完成设备码认证并获取访问上下文。${LONG_FILLER}`,
-      terms: ['ails', 'auth', 'login', 'cli', 'mcp', '认证', '设备', '码认'],
+      id: 'tools/cli-guide#0',
+      slug: 'tools/cli-guide',
+      section: 'tools',
+      title: '命令行工具快速上手',
+      heading: '登录与切换默认项目',
+      heading_path: ['命令行工具快速上手', '登录与切换默认项目'],
+      url: '/tools/cli-guide/#登录与切换默认项目',
+      md_url: '/md/tools/cli-guide.md',
+      markdown_url: '/md/tools/cli-guide.md',
+      text: `执行 ails auth login --no-browser 通过短码授权完成远程终端登录。${LONG_FILLER}`,
+      terms: ['ails', 'auth', 'login', 'cli', '终端', '短码', '登录'],
     },
   ],
 };
 
-const SAMPLE_CLI_MARKDOWN = `# ails CLI 与 MCP Code Mode
+const SAMPLE_CLI_MARKDOWN = `# 命令行工具快速上手
 
-> CLI 命令行与 MCP 工具指南。
+> 安装 ails 命令行工具与常用命令速查。
 
-## 快速认证
+## 登录与切换默认项目
 
 执行以下命令登录：
 
@@ -102,14 +113,14 @@ const SAMPLE_CLI_MARKDOWN = `# ails CLI 与 MCP Code Mode
 ails auth login --no-browser
 \`\`\`
 
-### 环境变量
+### 环境变量与配置文件
 
-使用 \`AILS_TOKEN\` 进行自动化认证。
+优先使用命令行登录，避免泄露个人令牌。
 
-## MCP Code Mode 四步工作流
+## 6 类高频日常命令速查
 
-1. 调用 \`whoami\`
-2. 调用 \`search\`
+1. 查看算力额度：\`ails pools quotas\`
+2. 体检自查：\`ails doctor\`
 
 ${'补充说明段落，用于验证超长文档按 max_chars 截断。'.repeat(40)}
 `;
@@ -128,14 +139,14 @@ function createMockFetcher() {
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    if (input === '/md/developer/cli-guide.md') {
+    if (input === '/md/tools/cli-guide.md') {
       return new Response(SAMPLE_CLI_MARKDOWN, {
         status: 200,
         headers: { 'Content-Type': 'text/markdown' },
       });
     }
     if (input === '/md/getting-started/overview.md') {
-      return new Response('# 平台总览与核心概念\n\n> 了解 AILS。\n\n## 核心定位\n\n统一调度。\n', {
+      return new Response('# 平台简介\n\n> 平台介绍。\n\n## 三种使用方式\n\n网页控制台为主。\n', {
         status: 200,
         headers: { 'Content-Type': 'text/markdown' },
       });
@@ -192,7 +203,7 @@ function createMockDomElement(tagName: string): MockDomElement {
   return el;
 }
 
-function createMockWindowEnv(slug: string | null = 'developer/cli-guide', withFooter = false) {
+function createMockWindowEnv(slug: string | null = 'tools/cli-guide', withFooter = false) {
   const target = new EventTarget();
   const mockWin = {
     addEventListener: target.addEventListener.bind(target),
@@ -245,7 +256,7 @@ describe('WebMCP registration engine', () => {
       registerTool: vi.fn(),
     };
 
-    const { target, mockWin, mockDoc } = createMockWindowEnv('developer/cli-guide');
+    const { target, mockWin, mockDoc } = createMockWindowEnv('tools/cli-guide');
     mockDoc.modelContext = docMc;
     const mockNav = { modelContext: navMc } as unknown as Navigator;
     const fetcher = createMockFetcher();
@@ -304,7 +315,7 @@ describe('WebMCP registration engine', () => {
       }),
     };
 
-    const { target, mockWin, mockDoc } = createMockWindowEnv('developer/cli-guide');
+    const { target, mockWin, mockDoc } = createMockWindowEnv('tools/cli-guide');
     mockDoc.modelContext = docMc;
 
     const handle = registerAilsWebMcp({
@@ -368,7 +379,7 @@ describe('WebMCP registration engine', () => {
   });
 
   it('degrades silently with zero errors when neither modelContext namespace exists', async () => {
-    const { mockWin, mockDoc } = createMockWindowEnv('developer/cli-guide');
+    const { mockWin, mockDoc } = createMockWindowEnv('tools/cli-guide');
     const mockNav = {} as Navigator;
     const fetcher = createMockFetcher();
 
@@ -393,8 +404,8 @@ describe('WebMCP registration engine', () => {
     expect(res.sections).toHaveLength(2);
   });
 
-  it('mounts idempotent WebMCP status badge inside footer > .meta for ready, unsupported, and degraded states', () => {
-    const readyEnv = createMockWindowEnv('developer/cli-guide', true);
+  it('mounts idempotent WebMCP status badge inside footer > .meta linking to /tools/ai-docs/', () => {
+    const readyEnv = createMockWindowEnv('tools/cli-guide', true);
     readyEnv.mockDoc.modelContext = { registerTool: vi.fn() };
     registerAilsWebMcp({
       windowObj: readyEnv.mockWin,
@@ -405,6 +416,7 @@ describe('WebMCP registration engine', () => {
 
     const readyBadge = readyEnv.footerMeta?.children[0];
     expect(readyBadge?.id).toBe('ails-webmcp-badge');
+    expect(readyBadge?.getAttribute('href')).toBe('/tools/ai-docs/');
     expect(readyBadge?.getAttribute('data-webmcp-state')).toBe('ready');
     expect(readyBadge?.querySelector('.ails-webmcp-badge__state')?.textContent).toBe('RO · 4 TOOLS');
     expect(readyEnv.footerMeta?.children).toHaveLength(1);
@@ -449,16 +461,16 @@ describe('WebMCP 4 tools behavior & security', () => {
     const fetcher = createMockFetcher();
     const suite = createAilsWebMcpTools({
       fetcher,
-      getCurrentSlug: () => 'developer/cli-guide',
+      getCurrentSlug: () => 'tools/cli-guide',
     });
 
     const compact = (await suite.invoke('list_sections', {
-      section: 'developer',
+      section: 'tools',
       include_headings: false,
     })) as { docs: Array<{ slug: string; headings?: unknown[] }> };
 
     expect(compact.docs).toHaveLength(1);
-    expect(compact.docs[0].slug).toBe('developer/cli-guide');
+    expect(compact.docs[0].slug).toBe('tools/cli-guide');
     expect(compact.docs[0].headings).toBeUndefined();
 
     const withHeadings = (await suite.invoke('list_sections', {
@@ -474,17 +486,17 @@ describe('WebMCP 4 tools behavior & security', () => {
     const suite = createAilsWebMcpTools({ fetcher });
 
     const first = (await suite.invoke('search_docs', {
-      query: 'ails 设备码认证',
+      query: 'ails 短码登录',
       limit: 5,
     })) as { results: Array<{ slug: string; snippet: string }> };
 
     expect(first.results.length).toBeGreaterThan(0);
-    expect(first.results[0].slug).toBe('developer/cli-guide');
+    expect(first.results[0].slug).toBe('tools/cli-guide');
     expect(first.results[0].snippet.length).toBeLessThanOrEqual(300);
 
     // 再次检索复用内存缓存，不重复 fetch /mcp-search-index.json
     const clamped = (await suite.invoke('search_docs', {
-      query: '调度',
+      query: '微调',
       limit: 99,
     })) as { limit: number };
 
@@ -504,7 +516,7 @@ describe('WebMCP 4 tools behavior & security', () => {
       '../etc/passwd',
       '..\\..\\secret',
       'https://evil.example.com/a',
-      'developer/cli-guide?x=1',
+      'tools/cli-guide?x=1',
       'non-existent/page',
     ]) {
       const blocked = (await suite.invoke('get_doc_markdown', { slug: malicious })) as {
@@ -518,18 +530,18 @@ describe('WebMCP 4 tools behavior & security', () => {
 
     // 章节切片（含子标题，跳过下一同级 ## 标题）
     const sliced = (await suite.invoke('get_doc_markdown', {
-      slug: 'developer/cli-guide',
-      heading: '快速认证',
+      slug: 'tools/cli-guide',
+      heading: '登录与切换默认项目',
     })) as { heading: string; markdown: string; truncated: boolean };
 
-    expect(sliced.heading).toBe('快速认证');
-    expect(sliced.markdown).toContain('### 环境变量');
-    expect(sliced.markdown).not.toContain('## MCP Code Mode 四步工作流');
+    expect(sliced.heading).toBe('登录与切换默认项目');
+    expect(sliced.markdown).toContain('### 环境变量与配置文件');
+    expect(sliced.markdown).not.toContain('## 6 类高频日常命令速查');
     expect(sliced.truncated).toBe(false);
 
     // 截断上限下界夹紧到 500 字符并验证返回值长度 <= 500
     const truncated = (await suite.invoke('get_doc_markdown', {
-      slug: 'developer/cli-guide',
+      slug: 'tools/cli-guide',
       max_chars: 100,
     })) as { markdown: string; truncated: boolean; returned_chars: number };
 
@@ -542,21 +554,21 @@ describe('WebMCP 4 tools behavior & security', () => {
     const fetcher = createMockFetcher();
     const suite = createAilsWebMcpTools({
       fetcher,
-      getCurrentSlug: () => 'developer/cli-guide',
+      getCurrentSlug: () => 'tools/cli-guide',
     });
 
     const metaOnly = (await suite.invoke('get_current_page', {
       include_markdown: false,
     })) as { slug: string; markdown?: string };
 
-    expect(metaOnly.slug).toBe('developer/cli-guide');
+    expect(metaOnly.slug).toBe('tools/cli-guide');
     expect(metaOnly.markdown).toBeUndefined();
 
     const full = (await suite.invoke('get_current_page', {
       max_chars: 600,
     })) as { slug: string; markdown: string; truncated: boolean };
 
-    expect(full.slug).toBe('developer/cli-guide');
+    expect(full.slug).toBe('tools/cli-guide');
     expect(full.truncated).toBe(true);
     expect(full.markdown.length).toBeLessThanOrEqual(600);
   });
@@ -571,14 +583,11 @@ describe('WebMCP 4 tools behavior & security', () => {
         small: `${BASE}/llms-small.txt`,
         full: `${BASE}/llms-full.txt`,
         sets: {
-          'cli-and-mcp': `${BASE}/_llms-txt/cli-and-mcp.txt`,
-          deployment: `${BASE}/_llms-txt/deployment.txt`,
-          console: `${BASE}/_llms-txt/console.txt`,
+          'user-guide': `${BASE}/_llms-txt/user-guide.txt`,
+          'cli-and-ai': `${BASE}/_llms-txt/cli-and-ai.txt`,
         },
       },
-      sections: [
-        ...SAMPLE_CATALOG.sections,
-      ],
+      sections: [...SAMPLE_CATALOG.sections],
       docs: [
         {
           slug: 'index',
@@ -630,7 +639,7 @@ describe('WebMCP 4 tools behavior & security', () => {
           headers: { 'Content-Type': 'text/markdown' },
         });
       }
-      if (input === `${BASE}/md/developer/cli-guide.md`) {
+      if (input === `${BASE}/md/tools/cli-guide.md`) {
         return new Response(SAMPLE_CLI_MARKDOWN, {
           status: 200,
           headers: { 'Content-Type': 'text/markdown' },
@@ -642,7 +651,7 @@ describe('WebMCP 4 tools behavior & security', () => {
     // 1. 注册引擎正确为 footer 微标拼接子路径 href，并通过 location.pathname 兜底匹配当前页
     const env = createMockWindowEnv(null, true);
     (env.mockWin as unknown as { location: { pathname: string } }).location = {
-      pathname: `${BASE}/developer/cli-guide/`,
+      pathname: `${BASE}/tools/cli-guide/`,
     };
     env.mockDoc.modelContext = { registerTool: vi.fn() };
 
@@ -655,14 +664,14 @@ describe('WebMCP 4 tools behavior & security', () => {
     });
 
     const badge = env.footerMeta?.children[0];
-    expect(badge?.getAttribute('href')).toBe(`${BASE}/ai-docs/webmcp-and-llms/`);
+    expect(badge?.getAttribute('href')).toBe(`${BASE}/tools/ai-docs/`);
 
     const currentFromPath = (await handle.invoke('get_current_page', {
       include_markdown: false,
     })) as { slug: string; url: string; markdown_url: string };
-    expect(currentFromPath.slug).toBe('developer/cli-guide');
-    expect(currentFromPath.url).toBe(`${BASE}/developer/cli-guide/`);
-    expect(currentFromPath.markdown_url).toBe(`${BASE}/md/developer/cli-guide.md`);
+    expect(currentFromPath.slug).toBe('tools/cli-guide');
+    expect(currentFromPath.url).toBe(`${BASE}/tools/cli-guide/`);
+    expect(currentFromPath.markdown_url).toBe(`${BASE}/md/tools/cli-guide.md`);
 
     // 2. 验证根首页 pathname 匹配（/ails-scheduler-docs/）与 search_docs / get_doc_markdown 路径前缀
     const rootSuite = createAilsWebMcpTools({
@@ -677,26 +686,55 @@ describe('WebMCP 4 tools behavior & security', () => {
     expect(homePage.markdown).toContain('首页正文');
 
     const docRes = (await rootSuite.invoke('get_doc_markdown', {
-      slug: 'developer/cli-guide',
-      heading: '快速认证',
+      slug: 'tools/cli-guide',
+      heading: '登录与切换默认项目',
     })) as { url: string; markdown_url: string; markdown: string };
-    expect(docRes.url).toBe(`${BASE}/developer/cli-guide/`);
-    expect(docRes.markdown_url).toBe(`${BASE}/md/developer/cli-guide.md`);
+    expect(docRes.url).toBe(`${BASE}/tools/cli-guide/`);
+    expect(docRes.markdown_url).toBe(`${BASE}/md/tools/cli-guide.md`);
     expect(docRes.markdown).toContain('ails auth login');
 
     const searchRes = (await rootSuite.invoke('search_docs', {
       query: 'ails auth',
     })) as { results: Array<{ url: string; markdown_url: string }> };
     expect(searchRes.results[0].url).toContain(`${BASE}/`);
-    expect(searchRes.results[0].markdown_url).toBe(`${BASE}/md/developer/cli-guide.md`);
+    expect(searchRes.results[0].markdown_url).toBe(`${BASE}/md/tools/cli-guide.md`);
 
     // 3. 验证超出子路径的 pathname 返回 NOT_FOUND，而不越权匹配
     const outOfBaseSuite = createAilsWebMcpTools({
       fetcher,
       basePath: BASE,
-      getCurrentPathname: () => '/developer/cli-guide/',
+      getCurrentPathname: () => '/tools/cli-guide/',
     });
     const missing = (await outOfBaseSuite.invoke('get_current_page', {})) as { error: string };
     expect(missing.error).toBe('NOT_FOUND');
+  });
+
+  it('rejects malformed catalog entries missing markdown_url/md_url with a controlled error instead of TypeError', async () => {
+    const malformedCatalog: McpCatalog = {
+      ...SAMPLE_CATALOG,
+      docs: [
+        {
+          ...SAMPLE_CATALOG.docs[0],
+          md_url: undefined as unknown as string,
+          markdown_url: undefined as unknown as string,
+        },
+      ],
+    };
+
+    const fetcher = vi.fn(async (input: string) => {
+      if (input === '/mcp-catalog.json') {
+        return new Response(JSON.stringify(malformedCatalog), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('Unexpected fetch', { status: 500 });
+    });
+
+    const suite = createAilsWebMcpTools({ fetcher });
+    await expect(
+      suite.invoke('get_doc_markdown', { slug: 'getting-started/overview' }),
+    ).rejects.toThrow('Refusing unsafe markdown URL from catalog');
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

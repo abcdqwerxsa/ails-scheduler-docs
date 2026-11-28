@@ -637,9 +637,8 @@ export function buildCatalogFromDocs(
       small: withBasePath('/llms-small.txt', resolvedBase),
       full: withBasePath('/llms-full.txt', resolvedBase),
       sets: {
-        'cli-and-mcp': withBasePath('/_llms-txt/cli-and-mcp.txt', resolvedBase),
-        deployment: withBasePath('/_llms-txt/deployment.txt', resolvedBase),
-        console: withBasePath('/_llms-txt/console.txt', resolvedBase),
+        'user-guide': withBasePath('/_llms-txt/user-guide.txt', resolvedBase),
+        'cli-and-ai': withBasePath('/_llms-txt/cli-and-ai.txt', resolvedBase),
       },
     },
     sections,

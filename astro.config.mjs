@@ -15,7 +15,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'AILS Scheduler',
-      description: 'AILS 异构算力与推理调度平台官方技术文档（GPU / Ascend NPU）',
+      description: 'AILS 算力调度与 AI 研发平台用户使用指南，覆盖快速开始、网页控制台、团队权限与命令行 / AI 助手。',
       logo: {
         src: './src/assets/logo.svg',
         alt: 'AILS Scheduler',
@@ -34,76 +34,59 @@ export default defineConfig({
       plugins: [
         starlightThemeBlack({
           navLinks: [
-            { label: '文档', link: '/getting-started/overview/' },
-            { label: 'CLI & MCP', link: '/developer/cli-guide/' },
-            { label: '部署运维', link: '/operations/production-deployment/' },
-            { label: 'WebMCP', link: '/ai-docs/webmcp-and-llms/' },
+            { label: '快速开始', link: '/getting-started/overview/' },
+            { label: '控制台指南', link: '/console/workspace-and-labeling/' },
+            { label: '团队与权限', link: '/team/members-and-roles/' },
+            { label: '命令行与 AI 助手', link: '/tools/cli-guide/' },
           ],
         }),
         starlightLlmsTxt({
           projectName: 'AILS Scheduler',
           description:
-            'AILS 异构算力与推理调度平台（NVIDIA GPU / 昇腾 Ascend NPU）官方技术文档，涵盖平台架构、控制台、平台治理、CLI & MCP Code Mode、生产部署与 WebMCP。',
+            'AILS 平台面向研发人员与团队管理员的纯用户使用指南，涵盖快速开始、网页控制台、团队权限管理以及命令行与 AI 助手操作。',
           promote: ['index', 'getting-started/**'],
           customSets: [
             {
-              label: 'cli-and-mcp',
-              description: 'ails CLI 命令行工具、PAT 鉴权、API 目录与 MCP Code Mode / WebMCP 开发文档',
-              paths: ['developer/**', 'ai-docs/**'],
+              label: 'user-guide',
+              description: '快速开始、网页控制台日常操作与团队成员权限管理指南',
+              paths: ['getting-started/**', 'console/**', 'team/**'],
             },
             {
-              label: 'deployment',
-              description: '系统架构、Kubernetes / Volcano / DRA 基础设施、镜像矩阵与生产运维部署文档',
-              paths: ['architecture/**', 'operations/**'],
-            },
-            {
-              label: 'console',
-              description: '快速入门、Web 工作台控制台与平台治理管理文档',
-              paths: ['getting-started/**', 'console/**', 'administration/**'],
+              label: 'cli-and-ai',
+              description: '命令行常用操作、连接 Cursor / Claude 编程助手与文档阅读指南',
+              paths: ['tools/**'],
             },
           ],
           optionalLinks: [
             {
-              label: 'MCP Catalog JSON',
+              label: '文档目录索引 (JSON)',
               url: `${SITE_URL}${BASE_PATH}/mcp-catalog.json`,
-              description: '零后端静态文档目录与章节结构 JSON 索引',
+              description: '静态文档目录与章节结构索引',
             },
             {
-              label: 'MCP Search Index JSON',
+              label: '文档检索索引 (JSON)',
               url: `${SITE_URL}${BASE_PATH}/mcp-search-index.json`,
-              description: '清洗后的纯文本分块与标题词项检索索引',
+              description: '纯文本分块与检索索引',
             },
           ],
         }),
       ],
       sidebar: [
         {
-          label: '快速入门',
+          label: '快速开始',
           items: [{ autogenerate: { directory: 'getting-started' } }],
         },
         {
-          label: '架构与调度',
-          items: [{ autogenerate: { directory: 'architecture' } }],
-        },
-        {
-          label: '控制台指南',
+          label: '控制台使用指南',
           items: [{ autogenerate: { directory: 'console' } }],
         },
         {
-          label: '平台治理',
-          items: [{ autogenerate: { directory: 'administration' } }],
+          label: '团队与权限管理',
+          items: [{ autogenerate: { directory: 'team' } }],
         },
         {
-          label: '开发者与 CLI / MCP',
-          items: [{ autogenerate: { directory: 'developer' } }],
-        },
-        {
-          label: '部署与运维',
-          items: [{ autogenerate: { directory: 'operations' } }],
-        },
-        {
-          label: 'AI 文档与 WebMCP',
-          items: [{ autogenerate: { directory: 'ai-docs' } }],
+          label: '命令行与 AI 助手',
+          items: [{ autogenerate: { directory: 'tools' } }],
         },
       ],
     }),

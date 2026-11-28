@@ -1,91 +1,55 @@
 ---
 title: 5 分钟快速上手
-description: 从获取 ails CLI、完成终端认证、校验算力配额到提交首个验证作业的完整流程。
+description: 通过网页控制台完成登录选项目、查看算力额度，并开启你的首个云端开发环境、模型微调或在线推理体验。
 sidebar:
   order: 2
 ---
 
-本指南带你使用 `ails` CLI 在 5 分钟内完成平台认证、算力配额核查与首个容器作业提交。若你正在平台云端 IDE 容器内操作，`/usr/local/bin/ails` 与内置 Skill 已随容器自动挂载，可直接跳过安装步骤。
+本指南带你通过 **网页控制台** 在 5 分钟内完成初次登录、算力额度确认与第一项云端任务体验。
 
-## 1. 获取并校验 `ails` CLI
+## 1. 登录并确认工作空间与项目
 
-从平台控制面静态分发端点获取对应操作系统与 CPU 架构的二进制文件：
+1. 在浏览器打开团队提供的平台登录地址，使用账号密码登录；若团队已接入企业统一登录，也可直接点击单点登录入口进入。
+2. 登录后默认进入 **工作台概览**。请先在页面左上角确认你当前所在的 **工作空间** 与 **项目**：
+   - 上传的数据集、模型和存储盘归属于 **工作空间**；
+   - 运行任务和消耗算力额度归属于具体的 **项目**。
 
-```sh
-# Linux / macOS 示例（请按实际环境替换 OS 与架构）
-curl -fsSL https://ails.example.com/v1/cli/download/linux/amd64 -o ails
-chmod +x ails && sudo mv ails /usr/local/bin/ails
-ails version -o json
-```
+## 2. 查看可用算力额度
 
-> 若集群使用内部私有 CA 签发的 HTTPS 证书，请先将根证书配置到 `AILS_CA_CERT` 环境变量或执行 `ails config set ca_cert /path/to/ca.crt`，**不要**在生产环境默认跳过 TLS 校验。
+发起任何需要加速卡的操作前，先在 **工作台概览** 看一眼当前项目绑定的算力池信息：
 
-## 2. 终端登录与上下文设定
+- **加速卡类型**：确认是 NVIDIA GPU 算力池还是昇腾 NPU 算力池（后续选择环境或训练镜像时需与卡型对应，切勿混选）；
+- **剩余可用卡数与显存**：直观对比「已用额度 / 保障额度 / 空闲借用上限」，心里有数后再提交任务能减少排队等待。
 
-根据当前终端是否具备本地浏览器环境选择对应登录方式：
+## 3. 完成你的第一项任务（按需任选其一）
 
-```sh
-# 个人开发机（自动唤起浏览器 PKCE 授权）
-ails auth login --server https://ails.example.com
+### 路线 A：开启云端开发环境写代码
 
-# 云端 IDE / SSH 无浏览器环境（输出 8 位设备短码与授权链接）
-ails auth login --server https://ails.example.com --no-browser
-```
+适合先看数据、调试脚本或写实验代码：
 
-登录完成后确认身份、工作空间与默认项目：
+1. 点击左侧导航 **开发环境** → **新建环境**。
+2. 选择界面形态：**JupyterLab**、**网页版 VS Code（`code-server`）** 或 **远程图形桌面（`KasmVNC（xfce4 桌面）`）**。
+3. 选择镜像并设置资源：如果只是编辑代码、整理脚本，**加速卡数量可直接选 `0`**（省卡又快速启动）；需要真卡调试再勾选所需显卡/NPU。
+4. 状态变为运行中后，点击 **打开** 即可直接在浏览器写代码。
 
-```sh
-ails auth status -o json
-ails context -o json
-# 按需绑定默认工作空间与项目
-ails context set --workspace <WORKSPACE_ID> --project <PROJECT_ID>
-```
+> 离开或暂时不用时记得点击 **停止**，系统会立即停止计算资源计费，同时完整保留你在 `/work` 目录下的全部代码与文件。
 
-如遇连通性或证书异常，运行内置 5 步体检工具定位阶段根因：
+### 路线 B：体验或发布在线推理服务
 
-```sh
-ails doctor -o json
-```
+适合已有模型直接做效果评测或接入应用：
 
-## 3. 核查算力池配额
+1. 若项目下已有别人部署好的服务，直接点击左侧 **AI 工坊**，选择对应服务即可在页面中对话试跑并调节提示词。
+2. 如需自己发布新服务：进入 **推理服务** → **部署服务**，选取已有模型版本与推理模板，提交等待启动就绪后，即可在 **AI 工坊** 对话，或复制服务详情页提供的接口地址与专属 API Key，按标准 OpenAI 格式接入你的代码。
 
-提交任何计算负载前，先确认项目绑定算力池的加速卡类型（NVIDIA GPU 与昇腾 Ascend NPU 镜像不可混用）以及队列配额余量：
+### 路线 C：上传数据并发起模型微调
 
-```sh
-ails pools list -o json
-ails pools quotas -o json
-```
+适合准备用自有数据训练新模型：
 
-重点关注返回 JSON 中的 `queues[].partition_key`、`allocated`、`deserved`、`limit` 及 `storage.remaining_bytes`。
+1. 进入 **模型与数据集**，点击新建数据集并上传本地语料（或填写远程导入链接）。
+2. 上传完成后，务必在页面中点击 **封存**，生成正式的只读版本（未封存的数据无法在训练里选中）。
+3. 进入 **微调训练** → **新建微调任务**，依次选择基座模型、刚封存的数据集和微调方式（如显存友好的 LoRA）提交，随后即可在详情页实时观看 Loss 收敛曲线。
 
-## 4. 提交验证作业并查看日志
+## 下一步与终端入口
 
-编写最小作业规格文件 `hello-job.yaml`（严格模式校验，未知字段会立即拒绝）：
-
-```yaml
-project_id: 1
-pool_id: 1
-type: custom
-replicas: 1
-min_replicas: 1
-npus_per_replica: 0
-cores_per_replica: 1
-mem_gi_per_replica: 2
-priority: 50
-preemptibility: preemptible
-image: harbor.example.com/library/alpine:3.20
-args:
-  - sh
-  - -c
-  - "echo AILS scheduler ready && date"
-```
-
-提交作业并追踪状态与尾行日志：
-
-```sh
-ails jobs submit -f hello-job.yaml -o json
-ails jobs get <JOB_ID> -o json
-ails jobs logs <JOB_ID> --tail 100
-```
-
-若作业长时间处于 `pending`，请执行 `ails jobs diag <JOB_ID> -o json` 与 `ails jobs events <JOB_ID> -o json` 查看调度与 DRA 分配详情。
+- **遇到疑问**：查看 [常见问题](/ails-scheduler-docs/getting-started/faq/) 快速排除排队、找不到数据集或环境重启等高频小问题；
+- **习惯用终端**：如需在本地批量上传超大数据集或连接 AI 编程助手，请继续阅读 [命令行工具快速上手](/ails-scheduler-docs/tools/cli-guide/)。
